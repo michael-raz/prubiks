@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
-@theme {
+@theme{
 	--font-sans: "Inter", ui-sans-serif, system-ui, sans-serif
 }
 
 html,
-body {
+body{
 	@apply bg-white dark:bg-gray-950;
 
 	@media (prefers-color-scheme: dark) {

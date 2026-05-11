@@ -1,4 +1,4 @@
-export function Root() {
+export function Root(){
 	return (
 		<main>Hello</main>
 	);
