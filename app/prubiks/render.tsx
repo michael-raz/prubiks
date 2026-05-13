@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { Turn } from "./cube";
 import { RubiksCube, Side, Twist } from "./cube";
@@ -124,7 +124,7 @@ interface Animation{
 }
 
 class Cube3D{
-	cube: RubiksCube;
+	raw: RubiksCube;
 
 	private root: Group = new Group();
 
@@ -132,7 +132,7 @@ class Cube3D{
 		if(cube == undefined){
 			cube = new RubiksCube();
 		}
-		this.cube = cube;
+		this.raw = cube;
 	}
 
 	private shift<T>(arr: T[], count: number): T[]{
@@ -196,12 +196,12 @@ class Cube3D{
 			[Side.DOWN, Side.RIGHT, Side.BACK ], // 7
 		];
 
-		const getEdge = (idx: number) => this.shift(edges[this.cube.edgePos[idx]], this.cube.edgeOri[idx]).map(s => sideColors[s]);
+		const getEdge = (idx: number) => this.shift(edges[this.raw.edgePos[idx]], this.raw.edgeOri[idx]).map(s => sideColors[s]);
 		const getCorner = (idx: number) => {
-			let s = this.cube.cornerOri[idx]
+			let s = this.raw.cornerOri[idx]
 			if(Math.floor(corners[idx][1] / 2) != 1) s = [0, 2, 1][s];
 
-			let out = this.shift(corners[this.cube.cornerPos[idx]], s);
+			let out = this.shift(corners[this.raw.cornerPos[idx]], s);
 
 			return out.map(s => sideColors[s]);
 		}
@@ -299,23 +299,33 @@ export default function Rubiks3D({}){
 	const VIEW_SCALE = 4;
 
 	let canvas = useRef<HTMLCanvasElement>(null);
-	let cube = new Cube3D();
-	let root = cube.getGroup();
+	let [cube,] = useState(new Cube3D());
+	let [root, setRoot] = useState(cube.getGroup());
 
-	let tmp = new Group();
-	tmp.children.push(root);
-	tmp.rotation = qFromAxisRotation({x: 1, y: 0, z: 0}, Math.PI / 4);
-	root = tmp;
+	const updateRoot = () => {
+		let out = cube.getGroup();
 
-	let zratio = 2;
-	root.position.z = 8;
-	root.scale = root.position.z / (zratio * VIEW_SCALE);
+		let tmp = new Group();
+		tmp.children.push(out);
+		tmp.rotation = qFromAxisRotation({x: 1, y: 0, z: 0}, Math.PI / 4);
+		out = tmp;
+
+		let zratio = 2;
+		out.position.z = 8;
+		out.scale = out.position.z / (zratio * VIEW_SCALE);
+
+		setRoot(out);
+		root = out;
+	};
 
 	useEffect(() => {
 		if(!canvas.current) return;
 
 		canvas.current.width = 800;
 		canvas.current.height = canvas.current.width;
+
+		updateRoot();
+		render();
 	}, [canvas]);
 
 	const render = () => {
@@ -350,18 +360,18 @@ export default function Rubiks3D({}){
 		}
 	};
 
-	const SIDE_ROTATION_INCICES: Map<Side, [Vec3, number[]]> = new Map([
-		[Side.UP,    [{x:  0, y:  1, z:  0}, [ 0,  1,  2,  3,  4,  5,  6,  7,  8].reverse()]],
-		[Side.DOWN,  [{x:  0, y: -1, z:  0}, [17, 18, 19, 20, 21, 22, 23, 24, 25].reverse()]],
-		[Side.FRONT, [{x:  0, y:  0, z:  1}, [ 6,  7,  8, 14, 15, 16, 23, 24, 25].reverse()]],
-		[Side.BACK,  [{x:  0, y:  0, z: -1}, [ 0,  1,  2,  9, 10, 11, 17, 18, 19].reverse()]],
-		[Side.LEFT,  [{x:  1, y:  0, z:  0}, [ 0,  3,  6,  9, 12, 14, 17, 20, 23].reverse()]],
-		[Side.RIGHT, [{x: -1, y:  0, z:  0}, [ 2,  5,  8, 11, 13, 16, 19, 22, 25].reverse()]],
-	]);
 	let aqueue = useRef<Animation[]>([]);
 	let rotateGroup = useRef<Group>(null);
-
 	const rotate = (turn: Turn) => {
+		const SIDE_ROTATION_INCICES: Map<Side, [Vec3, number[]]> = new Map([
+			[Side.UP,    [{x:  0, y:  1, z:  0}, [ 0,  1,  2,  3,  4,  5,  6,  7,  8].reverse()]],
+			[Side.DOWN,  [{x:  0, y: -1, z:  0}, [17, 18, 19, 20, 21, 22, 23, 24, 25].reverse()]],
+			[Side.FRONT, [{x:  0, y:  0, z:  1}, [ 6,  7,  8, 14, 15, 16, 23, 24, 25].reverse()]],
+			[Side.BACK,  [{x:  0, y:  0, z: -1}, [ 0,  1,  2,  9, 10, 11, 17, 18, 19].reverse()]],
+			[Side.LEFT,  [{x:  1, y:  0, z:  0}, [ 0,  3,  6,  9, 12, 14, 17, 20, 23].reverse()]],
+			[Side.RIGHT, [{x: -1, y:  0, z:  0}, [ 2,  5,  8, 11, 13, 16, 19, 22, 25].reverse()]],
+		]);
+
 		const [axis, indices] = SIDE_ROTATION_INCICES.get(turn.side)!;
 		const cubeGroup = root.children[0];
 
@@ -380,24 +390,19 @@ export default function Rubiks3D({}){
 				cubeGroup.children.push(rotateGroup.current);
 			},
 			end: () => {
-				for(const i of indices.reverse()){
-					cubeGroup.children.splice(i, 0, rotateGroup.current!.children.shift()!);
-				}
-
-				cube.cube.turn(turn);
-				root.children[0] = cube.getGroup();
+				cube.raw.turn(turn);
+				updateRoot();
 			},
 		};
 		aqueue.current.push(out);
 	};
 
 	useEffect(() => {
-		const INTERVAL_MS = 10;
-
 		let ani: Animation | undefined;
+		let handle: number | undefined;
 
 		let prev = new Date().getTime();
-		const handle = setInterval(() => {
+		const update = () => {
 			const now = new Date().getTime();
 
 			if(ani == undefined && aqueue.current.length > 0){
@@ -418,9 +423,14 @@ export default function Rubiks3D({}){
 
 			prev = now;
 			render();
-		}, INTERVAL_MS);
 
-		return () => clearInterval(handle);
+			handle = requestAnimationFrame(update);
+		}
+		update();
+
+		return () => {
+			if(handle !== undefined) cancelAnimationFrame(handle!)
+		};
 	}, []);
 
 	return <canvas ref={canvas}></canvas>;
