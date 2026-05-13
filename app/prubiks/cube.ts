@@ -16,8 +16,8 @@ export enum Side{
 
 export const enum Twist{
 	CW,  // ClockWise         ( 90 degrees)
-	CCW, // Counter-ClockWise (270 degrees)
 	DBL, // DouBLe            (180 degrees)
+	CCW, // Counter-ClockWise (270 degrees)
 }
 
 export interface Turn{
@@ -30,8 +30,22 @@ function turnToNum(turn: Turn): number{
 
 export class RubiksCube{
 	// both of these mappings use cyclic notation
-	private static EDGE_POS_TURN_MAPPINGS: number[][] = [];
-	private static CORNER_POS_TURN_MAPPINGS: number[][] = [];
+	private static EDGE_POS_TURN_MAPPINGS: {[key in Side]: number[]} = {
+		[Side.UP]:    [ 0,  2,  1,  3],
+		[Side.DOWN]:  [ 4,  7,  5,  6],
+		[Side.FRONT]: [ 0,  9,  4,  8],
+		[Side.BACK]:  [ 1, 10,  5, 11],
+		[Side.LEFT]:  [ 2,  8,  6, 10],
+		[Side.RIGHT]: [ 3, 11,  7,  9],
+	};
+	private static CORNER_POS_TURN_MAPPINGS: {[key in Side]: number[]} = {
+		[Side.UP]:    [0, 2, 3, 1],
+		[Side.DOWN]:  [4, 5, 7, 6],
+		[Side.FRONT]: [0, 1, 5, 4],
+		[Side.BACK]:  [3, 2, 6, 7],
+		[Side.LEFT]:  [0, 4, 6, 2],
+		[Side.RIGHT]: [1, 3, 7, 5],
+	};
 
 	edgePos: number[] = [...Array(12).keys()];
 	edgeOri: number[] = Array(12).fill(0);
@@ -43,28 +57,30 @@ export class RubiksCube{
 	}
 
 	turn(turn: Turn): RubiksCube{
-		const idx = turnToNum(turn);
+		for(let i = 0; i < 1 + turn.twist; i++){
+			// positions
+			applyCyclicTransform(this.edgePos, RubiksCube.EDGE_POS_TURN_MAPPINGS[turn.side]);
+			applyCyclicTransform(this.edgeOri, RubiksCube.EDGE_POS_TURN_MAPPINGS[turn.side]);
+			applyCyclicTransform(this.cornerPos, RubiksCube.CORNER_POS_TURN_MAPPINGS[turn.side]);
+			applyCyclicTransform(this.cornerOri, RubiksCube.CORNER_POS_TURN_MAPPINGS[turn.side]);
 
-		// positions
-		applyCyclicTransform(this.edgePos, RubiksCube.EDGE_POS_TURN_MAPPINGS[idx]);
-		applyCyclicTransform(this.cornerPos, RubiksCube.CORNER_POS_TURN_MAPPINGS[idx]);
+			// edge orientation
+			if(turn.side == Side.FRONT || turn.side == Side.BACK){
+				RubiksCube.EDGE_POS_TURN_MAPPINGS[turn.side].forEach(i => {
+					this.edgeOri[i] = (this.edgeOri[i] + 1) %  2;
+				});
+			}
 
-		// edge orientation
-		if(turn.side == Side.FRONT || turn.side == Side.BACK){
-			RubiksCube.EDGE_POS_TURN_MAPPINGS[idx].forEach(i => {
-				this.edgeOri[i] = (this.edgeOri[i] + 1) %  2;
+			// corner orientation
+			const ORI_MAP = [
+				[0, 2, 1],
+				[2, 1, 0],
+				[1, 0, 2],
+			][Math.floor(turn.side / 2)];
+			RubiksCube.CORNER_POS_TURN_MAPPINGS[turn.side].forEach(i => {
+				this.cornerOri[i] = ORI_MAP[this.cornerOri[i]];
 			});
 		}
-
-		// corner orientation
-		const ORI_MAP = [
-			[0, 1, 2],
-			[2, 1, 0],
-			[1, 0, 2],
-		][Math.floor(turn.side / 2)];
-		RubiksCube.CORNER_POS_TURN_MAPPINGS[idx].forEach(i => {
-			this.cornerOri[i] = ORI_MAP[this.cornerOri[i]];
-		});
 
 		return this;
 	}
