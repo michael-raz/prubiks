@@ -236,32 +236,6 @@ class Cube3D{
 			corners[4],
 			edges[4],
 			corners[5],
-			corners[2],
-			edges[1],
-			corners[3],
-			edges[2],
-			[Side.UP],
-			edges[3],
-			corners[0],
-			edges[0],
-			corners[1],
-			edges[10],
-			[Side.BACK],
-			edges[11],
-			[Side.LEFT],
-			[Side.RIGHT],
-			edges[8],
-			[Side.FRONT],
-			edges[9],
-			corners[6],
-			edges[5],
-			corners[7],
-			edges[6],
-			[Side.DOWN],
-			edges[7],
-			corners[4],
-			edges[4],
-			corners[5],
 		].map<[Side, Color][]>(s => {
 			let colors: Color[];
 			if(s.length == 3){
@@ -377,12 +351,12 @@ export default function Rubiks3D({}){
 	};
 
 	const SIDE_ROTATION_INCICES: Map<Side, [Vec3, number[]]> = new Map([
-		[Side.UP,    [{x:  0, y:  1, z:  0}, [ 0,  1,  2,  3,  4,  5,  6,  7,  8].sort().reverse()]],
-		[Side.DOWN,  [{x:  0, y: -1, z:  0}, [17, 18, 19, 20, 21, 22, 23, 24, 25].sort().reverse()]],
-		[Side.FRONT, [{x:  0, y:  0, z:  1}, [].sort().reverse()]],
-		[Side.BACK,  [{x:  0, y:  0, z: -1}, [].sort().reverse()]],
-		[Side.LEFT,  [{x: -1, y:  0, z:  0}, [].sort().reverse()]],
-		[Side.RIGHT, [{x:  1, y:  0, z:  0}, [].sort().reverse()]],
+		[Side.UP,    [{x:  0, y:  1, z:  0}, [ 0,  1,  2,  3,  4,  5,  6,  7,  8].reverse()]],
+		[Side.DOWN,  [{x:  0, y: -1, z:  0}, [17, 18, 19, 20, 21, 22, 23, 24, 25].reverse()]],
+		[Side.FRONT, [{x:  0, y:  0, z:  1}, [ 6,  7,  8, 14, 15, 16, 23, 24, 25].reverse()]],
+		[Side.BACK,  [{x:  0, y:  0, z: -1}, [ 0,  1,  2,  9, 10, 11, 17, 18, 19].reverse()]],
+		[Side.LEFT,  [{x:  1, y:  0, z:  0}, [ 0,  3,  6,  9, 12, 14, 17, 20, 23].reverse()]],
+		[Side.RIGHT, [{x: -1, y:  0, z:  0}, [ 2,  5,  8, 11, 13, 16, 19, 22, 25].reverse()]],
 	]);
 	let aqueue = useRef<Animation[]>([]);
 	let rotateGroup = useRef<Group>(null);
