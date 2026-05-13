@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
-import RubiksCube from "./cube";
+import type { Turn } from "./cube";
+import { RubiksCube, Side, Twist } from "./cube";
 
 interface Color{
 	r: number,
@@ -105,53 +106,99 @@ class Group{
 	}
 }
 
+const COLORS = {
+	BLUE: {r: 0, g: 0, b: 1},
+	GREEN: {r: 0, g: 1, b: 0},
+	ORANGE: {r: 1, g: 0.5, b: 0},
+	RED: {r: 1, g: 0, b: 0},
+	WHITE: {r: 1, g: 1, b: 1},
+	YELLOW: {r: 1, g: 1, b: 0},
+}
+
 function foo(){
-	const SCALE = 0.8;
+	const SCALE = 0.85;
 	const SQUARE = [
 		{x: -1, y: -1, z: 0}, {x:  1, y: -1, z: 0},
 		{x:  1, y:  1, z: 0}, {x: -1, y:  1, z: 0},
 	].map(({x, y, z}) => ({x: x * SCALE, y: y * SCALE, z: z * SCALE}));
 
-	let top = new Group();
-	top.points = [[{r: 1, g: 1, b: 1}, SQUARE]];
-	top.position = {x: 0, y: -1, z: 0};
-	top.rotation = qFromAxisRotation({x: 1, y: 0, z: 0}, -Math.PI / 2);
+	const sides: Map<Side, [Color, Vec3, Vec3]> = new Map([
+		[Side.UP,    [COLORS.WHITE,  {x:  0, y: -1, z:  0}, {x: 1, y: 0, z: 0}]],
+		[Side.DOWN,  [COLORS.YELLOW, {x:  0, y:  1, z:  0}, {x: 1, y: 0, z: 0}]],
+		[Side.FRONT,  [COLORS.GREEN,  {x:  0, y:  0, z: -1}, {x: 0, y: 0, z: 1}]],
+		[Side.BACK, [COLORS.BLUE,   {x:  0, y:  0, z:  1}, {x: 0, y: 0, z: 1}]],
+		[Side.LEFT, [COLORS.ORANGE, {x: -1, y:  0, z:  0}, {x: 0, y: 1, z: 0}]],
+		[Side.RIGHT,  [COLORS.RED,    {x:  1, y:  0, z:  0}, {x: 0, y: 1, z: 0}]],
+	]);
 
-	let bottom = new Group();
-	bottom.points = [[{r: 1, g: 1, b: 0}, SQUARE]];
-	bottom.position = {x: 0, y: 1, z: 0};
-	bottom.rotation = qFromAxisRotation({x: 1, y: 0, z: 0}, -Math.PI / 2);
+	const cube = [
+		[Side.UP, Side.BACK, Side.LEFT],
+		[Side.UP, Side.BACK],
+		[Side.UP, Side.BACK, Side.RIGHT],
 
-	let front = new Group();
-	front.points = [[{r: 0, g: 1, b: 0}, SQUARE]];
-	front.position = {x: 0, y: 0, z: -1};
+		[Side.UP, Side.LEFT],
+		[Side.UP],
+		[Side.UP, Side.RIGHT],
 
-	let back = new Group();
-	back.points = [[{r: 0, g: 0, b: 1}, SQUARE]];
-	back.position = {x: 0, y: 0, z: 1};
+		[Side.UP, Side.FRONT, Side.LEFT],
+		[Side.UP, Side.FRONT],
+		[Side.UP, Side.FRONT, Side.RIGHT],
 
-	let left = new Group();
-	left.points = [[{r: 1, g: 0.5, b: 0}, SQUARE]];
-	left.position = {x: -1, y: 0, z: 0};
-	left.rotation = qFromAxisRotation({x: 0, y: 1, z: 0}, -Math.PI / 2);
+		[Side.BACK, Side.LEFT],
+		[Side.BACK],
+		[Side.BACK, Side.RIGHT],
 
-	let right = new Group();
-	right.points = [[{r: 1, g: 0, b: 0}, SQUARE]];
-	right.position = {x: 1, y: 0, z: 0};
-	right.rotation = qFromAxisRotation({x: 0, y: 1, z: 0}, -Math.PI / 2);
+		[Side.LEFT],
+		[Side.RIGHT],
 
-	let cubie = new Group();
-	cubie.children.push(top);
-	cubie.children.push(bottom);
-	cubie.children.push(front);
-	cubie.children.push(back);
-	cubie.children.push(left);
-	cubie.children.push(right);
-	cubie.scale = 0.5;
+		[Side.FRONT, Side.LEFT],
+		[Side.FRONT],
+		[Side.FRONT, Side.RIGHT],
+
+		[Side.DOWN, Side.BACK, Side.LEFT],
+		[Side.DOWN, Side.BACK],
+		[Side.DOWN, Side.BACK, Side.RIGHT],
+
+		[Side.DOWN, Side.LEFT],
+		[Side.DOWN],
+		[Side.DOWN, Side.RIGHT],
+
+		[Side.DOWN, Side.FRONT, Side.LEFT],
+		[Side.DOWN, Side.FRONT],
+		[Side.DOWN, Side.FRONT, Side.RIGHT],
+	];
 
 	let root = new Group();
-	root.scale = 128;
-	root.children.push(cubie);
+
+	let pos: Vec3 = {x: 0, y: 0, z: 0};
+	let i = 0;
+	for(let y = 0; y < 3; y++){
+		for(let z = 0; z < 3; z++){
+			for(let x = 0; x < 3; x++){
+				if(x == 1 && y == 1 && z == 1) continue;
+
+				let cubie = new Group();
+				cubie.position = {
+					x:  (x - 1) * 2 / 3,
+					y:  (y - 1) * 2 / 3,
+					z: -(z - 1) * 2 / 3,
+				};
+				cubie.scale = 1 / 3;
+
+				cubie.children.push(...cube[i].map(s => sides.get(s)!).map(([color, pos, axis]) => {
+					let tmp = new Group();
+					tmp.points = [[color, SQUARE]];
+					tmp.position = pos;
+					tmp.rotation = qFromAxisRotation(axis, -Math.PI / 2);
+
+					return tmp;
+				}));
+				root.children.push(cubie);
+
+				i++;
+			}
+		}
+	}
 
 	return root;
 }
@@ -189,11 +236,17 @@ export default function Rubiks3D({}){
 	useEffect(() => {
 		if(!canvas.current) return;
 
-		canvas.current.width = 200;
+		canvas.current.width = 800;
 		canvas.current.height = canvas.current.width;
+
+		let tmp = new Group();
+		tmp.children.push(root);
+		root = tmp;
 
 		root.position.x = canvas.current.width / 2;
 		root.position.y = canvas.current.height / 2;
+		root.scale = Math.min(canvas.current.width, canvas.current.height) / 2;
+		root.scale /= 2;
 	}, [canvas]);
 
 	useEffect(() => {

@@ -8,19 +8,19 @@ function applyCyclicTransform(array: any[], mapping: number[]){
 	}
 }
 
-const enum Side{
+export enum Side{
 	UP,    DOWN,
 	FRONT, BACK,
 	LEFT,  RIGHT,
 }
 
-const enum Twist{
+export const enum Twist{
 	CW,  // ClockWise         ( 90 degrees)
 	CCW, // Counter-ClockWise (270 degrees)
 	DBL, // DouBLe            (180 degrees)
 }
 
-interface Turn{
+export interface Turn{
 	side: Side;
 	twist: Twist;
 };
@@ -28,7 +28,7 @@ function turnToNum(turn: Turn): number{
 	return turn.side * 3 + turn.twist;
 }
 
-export default class RubiksCube{
+export class RubiksCube{
 	// both of these mappings use cyclic notation
 	private static EDGE_POS_TURN_MAPPINGS: number[][] = [];
 	private static CORNER_POS_TURN_MAPPINGS: number[][] = [];
