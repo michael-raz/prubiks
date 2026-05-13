@@ -1,5 +1,7 @@
+import Rubiks3D from "./render";
+
 export function Root(){
 	return (
-		<main>Hello</main>
+		<main><Rubiks3D/></main>
 	);
 }

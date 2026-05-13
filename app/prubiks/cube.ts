@@ -28,7 +28,7 @@ function turnToNum(turn: Turn): number{
 	return turn.side * 3 + turn.twist;
 }
 
-class RubiksCube{
+export default class RubiksCube{
 	// both of these mappings use cyclic notation
 	private static EDGE_POS_TURN_MAPPINGS: number[][] = [];
 	private static CORNER_POS_TURN_MAPPINGS: number[][] = [];
