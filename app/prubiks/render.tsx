@@ -127,6 +127,16 @@ class Cube3D{
 		this.cube = cube;
 	}
 
+	private shift<T>(arr: T[], count: number): T[]{
+		if(arr.length == 0) return [];
+
+		let out = arr.slice();
+		for(let i = 0; i < count; i++){
+			out.unshift(out.pop()!)
+		}
+		return out;
+	}
+
 	public update(): void{
 		const SCALE = 0.85;
 		const SQUARE = [
@@ -134,16 +144,58 @@ class Cube3D{
 			{x:  1, y:  1, z: 0}, {x: -1, y:  1, z: 0},
 		].map(({x, y, z}) => ({x: x * SCALE, y: y * SCALE, z: z * SCALE}));
 
-		const sides: Map<Side, [Color, Vec3, Vec3]> = new Map([
-			[Side.UP,    [COLORS.WHITE,  {x:  0, y: -1, z:  0}, {x: 1, y: 0, z: 0}]],
-			[Side.DOWN,  [COLORS.YELLOW, {x:  0, y:  1, z:  0}, {x: 1, y: 0, z: 0}]],
-			[Side.FRONT, [COLORS.GREEN,  {x:  0, y:  0, z: -1}, {x: 0, y: 0, z: 1}]],
-			[Side.BACK,  [COLORS.BLUE,   {x:  0, y:  0, z:  1}, {x: 0, y: 0, z: 1}]],
-			[Side.LEFT,  [COLORS.ORANGE, {x: -1, y:  0, z:  0}, {x: 0, y: 1, z: 0}]],
-			[Side.RIGHT, [COLORS.RED,    {x:  1, y:  0, z:  0}, {x: 0, y: 1, z: 0}]],
-		]);
+		const sideInfo: {[key in Side]: [Vec3, Vec3]} = {
+			[Side.UP]:    [{x:  0, y: -1, z:  0}, {x: 1, y: 0, z: 0}],
+			[Side.DOWN]:  [{x:  0, y:  1, z:  0}, {x: 1, y: 0, z: 0}],
+			[Side.FRONT]: [{x:  0, y:  0, z: -1}, {x: 0, y: 0, z: 1}],
+			[Side.BACK]:  [{x:  0, y:  0, z:  1}, {x: 0, y: 0, z: 1}],
+			[Side.LEFT]:  [{x: -1, y:  0, z:  0}, {x: 0, y: 1, z: 0}],
+			[Side.RIGHT]: [{x:  1, y:  0, z:  0}, {x: 0, y: 1, z: 0}],
+		};
 
-		const cubeFaces = [
+		const sideColors: {[key in Side]: Color} = {
+			[Side.UP]:    COLORS.WHITE,
+			[Side.DOWN]:  COLORS.YELLOW,
+			[Side.FRONT]: COLORS.GREEN,
+			[Side.BACK]:  COLORS.BLUE,
+			[Side.LEFT]:  COLORS.ORANGE,
+			[Side.RIGHT]: COLORS.RED,
+		};
+
+		const edges = [
+			[Side.UP,    Side.FRONT],
+			[Side.UP,    Side.BACK ],
+			[Side.UP,    Side.LEFT ],
+			[Side.UP,    Side.RIGHT],
+			[Side.DOWN,  Side.FRONT],
+			[Side.DOWN,  Side.BACK ],
+			[Side.DOWN,  Side.LEFT ],
+			[Side.DOWN,  Side.RIGHT],
+			[Side.FRONT, Side.LEFT ],
+			[Side.FRONT, Side.RIGHT],
+			[Side.BACK,  Side.LEFT ],
+			[Side.BACK,  Side.RIGHT],
+		];
+
+		const corners = [
+			[Side.UP,   Side.FRONT, Side.LEFT ],
+			[Side.UP,   Side.FRONT, Side.RIGHT],
+			[Side.UP,   Side.BACK,  Side.LEFT ],
+			[Side.UP,   Side.BACK,  Side.RIGHT],
+			[Side.DOWN, Side.FRONT, Side.LEFT ],
+			[Side.DOWN, Side.FRONT, Side.RIGHT],
+			[Side.DOWN, Side.BACK,  Side.LEFT ],
+			[Side.DOWN, Side.BACK,  Side.RIGHT],
+		];
+
+		const getEdge = (idx: number) => this.shift(edges[this.cube.edgePos[idx]], this.cube.edgeOri[idx]).map(s => sideColors[s]);
+		const getCorner = (idx: number) => this.shift(corners[this.cube.cornerPos[idx]], this.cube.cornerOri[idx]).map(s => sideColors[s]);
+		const arreq = <T,>(arr1: T[], arr2: T[]) => {
+			if(arr1.length != arr2.length) return false;
+			return arr1.every((a, i) => a == arr2[i]);
+		};
+
+		const cubeFaces: [Side, Color][][] = [
 			[Side.UP, Side.BACK, Side.LEFT],
 			[Side.UP, Side.BACK],
 			[Side.UP, Side.BACK, Side.RIGHT],
@@ -178,7 +230,24 @@ class Cube3D{
 			[Side.DOWN, Side.FRONT, Side.LEFT],
 			[Side.DOWN, Side.FRONT],
 			[Side.DOWN, Side.FRONT, Side.RIGHT],
-		];
+		].map<[Side, Color][]>(s => {
+			let colors: Color[];
+			if(s.length == 3){
+				let idx = corners.findIndex(c => arreq(c, s));
+				if(idx < 0) console.error("INVALID CORNER INDEX");
+
+				colors = getCorner(idx);
+			}else if(s.length == 2){
+				let idx = edges.findIndex(e => arreq(e, s));
+				if(idx < 0) console.error("INVALID EDGE INDEX");
+
+				colors = getEdge(idx);
+			}else{
+				colors = s.map(s => sideColors[s]);
+			}
+
+			return colors.map((c, i) => [s[i], c]);
+		});
 
 
 		this.root.children = [];
@@ -198,7 +267,7 @@ class Cube3D{
 					};
 					cubie.scale = 1 / 3;
 
-					cubie.children.push(...cubeFaces[i].map(s => sides.get(s)!).map(([color, pos, axis]) => {
+					cubie.children.push(...cubeFaces[i].map<[Color, [Vec3, Vec3]]>(([side, color]) => [color, sideInfo[side]]).map(([color, [pos, axis]]) => {
 						let tmp = new Group();
 						tmp.points = [[color, SQUARE]];
 						tmp.position = pos;
