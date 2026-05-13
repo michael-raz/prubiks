@@ -115,6 +115,14 @@ const COLORS = {
 	YELLOW: {r: 1, g: 1, b: 0},
 }
 
+interface Animation{
+	elapsed: number;
+	duration: number;
+	update: () => void;
+	start: () => void;
+	end: () => void;
+}
+
 class Cube3D{
 	cube: RubiksCube;
 
@@ -317,16 +325,24 @@ export default function Rubiks3D({}){
 	const VIEW_SCALE = 4;
 
 	let canvas = useRef<HTMLCanvasElement>(null);
-	let root = new Cube3D().getGroup();
+	let cube = new Cube3D();
+	let root = cube.getGroup();
 
 	let tmp = new Group();
 	tmp.children.push(root);
-	root.rotation = qFromAxisRotation({x: 1, y: 0, z: 0}, Math.PI / 4);
+	tmp.rotation = qFromAxisRotation({x: 1, y: 0, z: 0}, Math.PI / 4);
 	root = tmp;
 
 	let zratio = 2;
 	root.position.z = 8;
 	root.scale = root.position.z / (zratio * VIEW_SCALE);
+
+	useEffect(() => {
+		if(!canvas.current) return;
+
+		canvas.current.width = 800;
+		canvas.current.height = canvas.current.width;
+	}, [canvas]);
 
 	const render = () => {
 		if(!canvas.current) return;
@@ -360,36 +376,73 @@ export default function Rubiks3D({}){
 		}
 	};
 
-	const rotate = (side: Side) => {
-		const [axis, indices] = SIDE_ROTATION_INCICES.get(side)!;
-		const cube = root.children[0];
+	const SIDE_ROTATION_INCICES: Map<Side, [Vec3, number[]]> = new Map([
+		[Side.UP,    [{x:  0, y:  1, z:  0}, [ 0,  1,  2,  3,  4,  5,  6,  7,  8].sort().reverse()]],
+		[Side.DOWN,  [{x:  0, y: -1, z:  0}, [17, 18, 19, 20, 21, 22, 23, 24, 25].sort().reverse()]],
+		[Side.FRONT, [{x:  0, y:  0, z:  1}, [].sort().reverse()]],
+		[Side.BACK,  [{x:  0, y:  0, z: -1}, [].sort().reverse()]],
+		[Side.LEFT,  [{x: -1, y:  0, z:  0}, [].sort().reverse()]],
+		[Side.RIGHT, [{x:  1, y:  0, z:  0}, [].sort().reverse()]],
+	]);
+	let aqueue = useRef<Animation[]>([]);
+	let rotateGroup = useRef<Group>(null);
 
-		if(rotateGroup.current != null){
-			for(const i of indices.reverse()){
-				rotateGroup.current.children.push(...cube.children.splice(i, 1));
-			}
-		}
+	const rotate = (turn: Turn) => {
+		const [axis, indices] = SIDE_ROTATION_INCICES.get(turn.side)!;
+		const cubeGroup = root.children[0];
 
-		rotateGroup.current = new Group();
-		for(const i of indices){
-			rotateGroup.current.children.push(...cube.children.splice(i, 1));
-		}
-		cube.children.push(rotateGroup.current);
+		const out: Animation = {
+			elapsed: 0,
+			duration: 100,
+			update: function(){
+				const amount = Math.PI / 2 * [1, 2, -1][turn.twist] * this.elapsed / this.duration;
+				rotateGroup.current!.rotation = qFromAxisRotation(axis, amount);
+			},
+			start: function(){
+				rotateGroup.current = new Group();
+				for(const i of indices){
+					rotateGroup.current.children.push(...cubeGroup.children.splice(i, 1));
+				}
+				cubeGroup.children.push(rotateGroup.current);
+			},
+			end: () => {
+				for(const i of indices.reverse()){
+					cubeGroup.children.splice(i, 0, rotateGroup.current!.children.shift()!);
+				}
+
+				cube.cube.turn(turn);
+				root.children[0] = cube.getGroup();
+			},
+		};
+		aqueue.current.push(out);
 	};
-	// rotate(Side.UP);
-
-	useEffect(() => {
-		if(!canvas.current) return;
-
-		canvas.current.width = 800;
-		canvas.current.height = canvas.current.width;
-	}, [canvas]);
 
 	useEffect(() => {
 		const INTERVAL_MS = 10;
-		const DURATION_MS = 100;
 
+		let ani: Animation | undefined;
+
+		let prev = new Date().getTime();
 		const handle = setInterval(() => {
+			const now = new Date().getTime();
+
+			if(ani == undefined && aqueue.current.length > 0){
+				ani = aqueue.current.shift()!;
+				ani.elapsed = 0;
+				ani.start();
+			}
+
+			if(ani){
+				ani.elapsed += now - prev;
+				if(ani.elapsed >= ani.duration){
+					ani.end();
+					ani = undefined;
+				}else{
+					ani.update();
+				}
+			}
+
+			prev = now;
 			render();
 		}, INTERVAL_MS);
 
