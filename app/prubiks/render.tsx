@@ -132,7 +132,7 @@ class Cube3D{
 
 		let out = arr.slice();
 		for(let i = 0; i < count; i++){
-			out.unshift(out.pop()!)
+			out.unshift(out.pop()!);
 		}
 		return out;
 	}
@@ -163,73 +163,97 @@ class Cube3D{
 		};
 
 		const edges = [
-			[Side.UP,    Side.FRONT],
-			[Side.UP,    Side.BACK ],
-			[Side.UP,    Side.LEFT ],
-			[Side.UP,    Side.RIGHT],
-			[Side.DOWN,  Side.FRONT],
-			[Side.DOWN,  Side.BACK ],
-			[Side.DOWN,  Side.LEFT ],
-			[Side.DOWN,  Side.RIGHT],
-			[Side.FRONT, Side.LEFT ],
-			[Side.FRONT, Side.RIGHT],
-			[Side.BACK,  Side.LEFT ],
-			[Side.BACK,  Side.RIGHT],
+			[Side.UP,    Side.FRONT], //  0
+			[Side.UP,    Side.BACK ], //  1
+			[Side.UP,    Side.LEFT ], //  2
+			[Side.UP,    Side.RIGHT], //  3
+			[Side.DOWN,  Side.FRONT], //  4
+			[Side.DOWN,  Side.BACK ], //  5
+			[Side.DOWN,  Side.LEFT ], //  6
+			[Side.DOWN,  Side.RIGHT], //  7
+			[Side.FRONT, Side.LEFT ], //  8
+			[Side.FRONT, Side.RIGHT], //  9
+			[Side.BACK,  Side.LEFT ], // 10
+			[Side.BACK,  Side.RIGHT], // 11
 		];
 
 		const corners = [
-			[Side.UP,   Side.FRONT, Side.LEFT ],
-			[Side.UP,   Side.FRONT, Side.RIGHT],
-			[Side.UP,   Side.BACK,  Side.LEFT ],
-			[Side.UP,   Side.BACK,  Side.RIGHT],
-			[Side.DOWN, Side.FRONT, Side.LEFT ],
-			[Side.DOWN, Side.FRONT, Side.RIGHT],
-			[Side.DOWN, Side.BACK,  Side.LEFT ],
-			[Side.DOWN, Side.BACK,  Side.RIGHT],
+			[Side.UP,   Side.FRONT, Side.LEFT ], // 0
+			[Side.UP,   Side.RIGHT, Side.FRONT], // 1
+			[Side.UP,   Side.LEFT,  Side.BACK ], // 2
+			[Side.UP,   Side.BACK,  Side.RIGHT], // 3
+			[Side.DOWN, Side.LEFT,  Side.FRONT], // 4
+			[Side.DOWN, Side.FRONT, Side.RIGHT], // 5
+			[Side.DOWN, Side.BACK,  Side.LEFT ], // 6
+			[Side.DOWN, Side.RIGHT, Side.BACK ], // 7
 		];
 
 		const getEdge = (idx: number) => this.shift(edges[this.cube.edgePos[idx]], this.cube.edgeOri[idx]).map(s => sideColors[s]);
-		const getCorner = (idx: number) => this.shift(corners[this.cube.cornerPos[idx]], this.cube.cornerOri[idx]).map(s => sideColors[s]);
+		const getCorner = (idx: number) => {
+			let s = this.cube.cornerOri[idx]
+			if(Math.floor(corners[idx][1] / 2) != 1) s = [0, 2, 1][s];
+
+			let out = this.shift(corners[this.cube.cornerPos[idx]], s);
+
+			return out.map(s => sideColors[s]);
+		}
 		const arreq = <T,>(arr1: T[], arr2: T[]) => {
 			if(arr1.length != arr2.length) return false;
 			return arr1.every((a, i) => a == arr2[i]);
 		};
-
 		const cubeFaces: [Side, Color][][] = [
-			[Side.UP, Side.BACK, Side.LEFT],
-			[Side.UP, Side.BACK],
-			[Side.UP, Side.BACK, Side.RIGHT],
-
-			[Side.UP, Side.LEFT],
+			corners[2],
+			edges[1],
+			corners[3],
+			edges[2],
 			[Side.UP],
-			[Side.UP, Side.RIGHT],
-
-			[Side.UP, Side.FRONT, Side.LEFT],
-			[Side.UP, Side.FRONT],
-			[Side.UP, Side.FRONT, Side.RIGHT],
-
-			[Side.BACK, Side.LEFT],
+			edges[3],
+			corners[0],
+			edges[0],
+			corners[1],
+			edges[10],
 			[Side.BACK],
-			[Side.BACK, Side.RIGHT],
-
+			edges[11],
 			[Side.LEFT],
 			[Side.RIGHT],
-
-			[Side.FRONT, Side.LEFT],
+			edges[8],
 			[Side.FRONT],
-			[Side.FRONT, Side.RIGHT],
-
-			[Side.DOWN, Side.BACK, Side.LEFT],
-			[Side.DOWN, Side.BACK],
-			[Side.DOWN, Side.BACK, Side.RIGHT],
-
-			[Side.DOWN, Side.LEFT],
+			edges[9],
+			corners[6],
+			edges[5],
+			corners[7],
+			edges[6],
 			[Side.DOWN],
-			[Side.DOWN, Side.RIGHT],
-
-			[Side.DOWN, Side.FRONT, Side.LEFT],
-			[Side.DOWN, Side.FRONT],
-			[Side.DOWN, Side.FRONT, Side.RIGHT],
+			edges[7],
+			corners[4],
+			edges[4],
+			corners[5],
+			corners[2],
+			edges[1],
+			corners[3],
+			edges[2],
+			[Side.UP],
+			edges[3],
+			corners[0],
+			edges[0],
+			corners[1],
+			edges[10],
+			[Side.BACK],
+			edges[11],
+			[Side.LEFT],
+			[Side.RIGHT],
+			edges[8],
+			[Side.FRONT],
+			edges[9],
+			corners[6],
+			edges[5],
+			corners[7],
+			edges[6],
+			[Side.DOWN],
+			edges[7],
+			corners[4],
+			edges[4],
+			corners[5],
 		].map<[Side, Color][]>(s => {
 			let colors: Color[];
 			if(s.length == 3){
@@ -248,7 +272,6 @@ class Cube3D{
 
 			return colors.map((c, i) => [s[i], c]);
 		});
-
 
 		this.root.children = [];
 
@@ -352,8 +375,6 @@ export default function Rubiks3D({}){
 			rotateGroup.current.children.push(...cube.children.splice(i, 1));
 		}
 		cube.children.push(rotateGroup.current);
-
-		console.log(cube.children);
 	};
 	// rotate(Side.UP);
 
