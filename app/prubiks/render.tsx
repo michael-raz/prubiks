@@ -125,10 +125,10 @@ function foo(){
 	const sides: Map<Side, [Color, Vec3, Vec3]> = new Map([
 		[Side.UP,    [COLORS.WHITE,  {x:  0, y: -1, z:  0}, {x: 1, y: 0, z: 0}]],
 		[Side.DOWN,  [COLORS.YELLOW, {x:  0, y:  1, z:  0}, {x: 1, y: 0, z: 0}]],
-		[Side.FRONT,  [COLORS.GREEN,  {x:  0, y:  0, z: -1}, {x: 0, y: 0, z: 1}]],
-		[Side.BACK, [COLORS.BLUE,   {x:  0, y:  0, z:  1}, {x: 0, y: 0, z: 1}]],
-		[Side.LEFT, [COLORS.ORANGE, {x: -1, y:  0, z:  0}, {x: 0, y: 1, z: 0}]],
-		[Side.RIGHT,  [COLORS.RED,    {x:  1, y:  0, z:  0}, {x: 0, y: 1, z: 0}]],
+		[Side.FRONT, [COLORS.GREEN,  {x:  0, y:  0, z: -1}, {x: 0, y: 0, z: 1}]],
+		[Side.BACK,  [COLORS.BLUE,   {x:  0, y:  0, z:  1}, {x: 0, y: 0, z: 1}]],
+		[Side.LEFT,  [COLORS.ORANGE, {x: -1, y:  0, z:  0}, {x: 0, y: 1, z: 0}]],
+		[Side.RIGHT, [COLORS.RED,    {x:  1, y:  0, z:  0}, {x: 0, y: 1, z: 0}]],
 	]);
 
 	const cube = [
@@ -204,6 +204,9 @@ function foo(){
 }
 
 export default function Rubiks3D({}){
+	const VIEW_SIZE = 800;
+	const VIEW_SCALE = 4;
+
 	let canvas = useRef<HTMLCanvasElement>(null);
 	let root = foo();
 
@@ -218,7 +221,13 @@ export default function Rubiks3D({}){
 		points.sort(([, a], [, b]) => {
 			return Math.max(...b.map(({z}) => z)) - Math.max(...a.map(({z}) => z));
 		});
-		for(const [color, square] of points){
+		for(let [color, square] of points){
+			if(Math.min(...square.map(({x, y, z}) => z)) <= 1) continue;
+
+			square = square.map(({x, y, z}) => ({x: x / z, y: y / z, z: z}));
+			square = square.map(({x, y, z}) => ({x: x * VIEW_SCALE, y: y * VIEW_SCALE, z: z}));
+			square = square.map(({x, y, z}) => ({x: (x + 1) * VIEW_SIZE / 2, y: (y + 1) * VIEW_SIZE / 2, z: 0}));
+
 			ctx.fillStyle = colorToHex(color);
 
 			ctx.beginPath();
@@ -243,10 +252,10 @@ export default function Rubiks3D({}){
 		tmp.children.push(root);
 		root = tmp;
 
-		root.position.x = canvas.current.width / 2;
-		root.position.y = canvas.current.height / 2;
-		root.scale = Math.min(canvas.current.width, canvas.current.height) / 2;
-		root.scale /= 2;
+		let zratio = 2;
+		root.position.z = 8;
+		root.scale = root.position.z / (zratio * VIEW_SCALE);
+
 	}, [canvas]);
 
 	useEffect(() => {
