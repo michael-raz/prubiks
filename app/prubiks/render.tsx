@@ -170,6 +170,15 @@ class Cube3D{
 			[Side.RIGHT]: COLORS.RED,
 		};
 
+		const centers = [
+			[Side.UP   ], // 0
+			[Side.DOWN ], // 1
+			[Side.FRONT], // 2
+			[Side.BACK ], // 3
+			[Side.LEFT ], // 4
+			[Side.RIGHT], // 5
+		];
+
 		const edges = [
 			[Side.UP,    Side.FRONT], //  0
 			[Side.UP,    Side.BACK ], //  1
@@ -214,24 +223,24 @@ class Cube3D{
 			edges[1],
 			corners[3],
 			edges[2],
-			[Side.UP],
+			centers[0],
 			edges[3],
 			corners[0],
 			edges[0],
 			corners[1],
 			edges[10],
-			[Side.BACK],
+			centers[3],
 			edges[11],
-			[Side.LEFT],
-			[Side.RIGHT],
+			centers[4],
+			centers[5],
 			edges[8],
-			[Side.FRONT],
+			centers[2],
 			edges[9],
 			corners[6],
 			edges[5],
 			corners[7],
 			edges[6],
-			[Side.DOWN],
+			centers[1],
 			edges[7],
 			corners[4],
 			edges[4],
@@ -249,7 +258,10 @@ class Cube3D{
 
 				colors = getEdge(idx);
 			}else{
-				colors = s.map(s => sideColors[s]);
+				let idx = centers.findIndex(e => arreq(e, s));
+				if(idx < 0) console.error("INVALID CENTER INDEX");
+
+				colors = centers[this.raw.centers[idx]].map(s => sideColors[s]);
 			}
 
 			return colors.map((c, i) => [s[i], c]);
@@ -370,8 +382,18 @@ export default function Rubiks3D({}){
 			[Move.B, [{x:  0, y:  0, z: -1}, [ 0,  1,  2,  9, 10, 11, 17, 18, 19].reverse()]],
 			[Move.L, [{x:  1, y:  0, z:  0}, [ 0,  3,  6,  9, 12, 14, 17, 20, 23].reverse()]],
 			[Move.R, [{x: -1, y:  0, z:  0}, [ 2,  5,  8, 11, 13, 16, 19, 22, 25].reverse()]],
-		]);
 
+			[Move.u, [{x:  0, y:  1, z:  0}, [ 0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16].reverse()]],
+			[Move.d, [{x:  0, y: -1, z:  0}, [ 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25].reverse()]],
+			[Move.f, [{x:  0, y:  0, z:  1}, [ 3,  4,  5,  6,  7,  8, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24, 25].reverse()]],
+			[Move.b, [{x:  0, y:  0, z: -1}, [ 0,  1,  2,  3,  4,  5,  9, 10, 11, 12, 13, 17, 18, 19, 20, 21, 22].reverse()]],
+			[Move.l, [{x:  1, y:  0, z:  0}, [ 0,  1,  3,  4,  6,  7,  9, 10, 12, 14, 15, 17, 18, 20, 21, 23, 24].reverse()]],
+			[Move.r, [{x: -1, y:  0, z:  0}, [ 1,  2,  4,  5,  7,  8, 10, 11, 13, 15, 16, 18, 19, 21, 22, 24, 25].reverse()]],
+
+			[Move.x, [{x:  1, y:  0, z:  0}, [...new Array(26).keys()].reverse()]],
+			[Move.y, [{x:  0, y:  1, z:  0}, [...new Array(26).keys()].reverse()]],
+			[Move.z, [{x:  0, y:  0, z:  1}, [...new Array(26).keys()].reverse()]],
+		]);
 		const [axis, indices] = MOVE_ROTATION_INCICES.get(turn.move)!;
 		const cubeGroup = root.children[0];
 

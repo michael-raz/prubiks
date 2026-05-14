@@ -16,6 +16,9 @@ export enum Side{
 
 export enum Move{
 	U, D, F, B, L, R,
+	M, E, S,
+	x, y, z,
+	u, d, f, b, l, r,
 }
 
 export const enum Twist{
@@ -30,7 +33,25 @@ export interface Turn{
 };
 
 export class RubiksCube{
-	// both of these mappings use cyclic notation
+	private static TURN_COMPOSITION: Map<Move, Turn[]> = new Map([
+		[Move.u, [{move: Move.U, twist: Twist.CW}, {move: Move.E, twist: Twist.CW }]],
+		[Move.d, [{move: Move.D, twist: Twist.CW}, {move: Move.E, twist: Twist.CCW}]],
+		[Move.f, [{move: Move.F, twist: Twist.CW}, {move: Move.S, twist: Twist.CW }]],
+		[Move.b, [{move: Move.B, twist: Twist.CW}, {move: Move.S, twist: Twist.CCW}]],
+		[Move.l, [{move: Move.L, twist: Twist.CW}, {move: Move.M, twist: Twist.CW }]],
+		[Move.r, [{move: Move.R, twist: Twist.CW}, {move: Move.M, twist: Twist.CCW}]],
+
+		[Move.x, [{move: Move.r, twist: Twist.CW}, {move: Move.L, twist: Twist.CCW}]],
+		[Move.y, [{move: Move.u, twist: Twist.CW}, {move: Move.D, twist: Twist.CCW}]],
+		[Move.z, [{move: Move.f, twist: Twist.CW}, {move: Move.B, twist: Twist.CCW}]],
+	]);
+
+	// all of these mappings use cyclic notation
+	private static CENTER_POS_TURN_MAPPINGS: Map<Move, number[]> = new Map([
+		[Move.M, [1, 3, 0, 2]],
+		[Move.E, [3, 5, 2, 4]],
+		[Move.S, [0, 5, 1, 4]],
+	]);
 	private static EDGE_POS_TURN_MAPPINGS: Map<Move, number[]> = new Map([
 		[Move.U, [ 0,  2,  1,  3]],
 		[Move.D, [ 4,  7,  5,  6]],
@@ -38,6 +59,10 @@ export class RubiksCube{
 		[Move.B, [ 1, 10,  5, 11]],
 		[Move.L, [ 2,  8,  6, 10]],
 		[Move.R, [ 3, 11,  7,  9]],
+
+		[Move.M, [ 0,  4,  5,  1]],
+		[Move.E, [ 9,  8, 10, 11]],
+		[Move.S, [ 2,  3,  7,  6]],
 	]);
 	private static CORNER_POS_TURN_MAPPINGS: Map<Move, number[]> = new Map([
 		[Move.U, [0, 2, 3, 1]],
@@ -47,6 +72,8 @@ export class RubiksCube{
 		[Move.L, [0, 4, 6, 2]],
 		[Move.R, [1, 3, 7, 5]],
 	]);
+
+	centers: number[] = [...Array(6).keys()];
 
 	edgePos: number[] = [...Array(12).keys()];
 	edgeOri: number[] = Array(12).fill(0);
@@ -59,6 +86,14 @@ export class RubiksCube{
 
 	turn(turn: Turn): RubiksCube{
 		for(let i = 0; i < 1 + turn.twist; i++){
+			if(RubiksCube.TURN_COMPOSITION.has(turn.move)){
+				RubiksCube.TURN_COMPOSITION.get(turn.move)!.forEach(t => this.turn(t));
+				break;
+			}
+
+			if(RubiksCube.CENTER_POS_TURN_MAPPINGS.has(turn.move)){
+				applyCyclicTransform(this.centers, RubiksCube.CENTER_POS_TURN_MAPPINGS.get(turn.move)!);
+			}
 			if(RubiksCube.EDGE_POS_TURN_MAPPINGS.has(turn.move)){
 				applyCyclicTransform(this.edgePos, RubiksCube.EDGE_POS_TURN_MAPPINGS.get(turn.move)!);
 				applyCyclicTransform(this.edgeOri, RubiksCube.EDGE_POS_TURN_MAPPINGS.get(turn.move)!);
