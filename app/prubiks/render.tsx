@@ -75,33 +75,33 @@ function applyRotation(point: Quat, q: Quat): Quat{
 }
 
 class Group{
-	points: [Color, Vec3[]][] = [];
+	points: [string, Vec3[]][] = [];
 	children: Group[] = [];
 
 	position: Vec3 = {x: 0, y: 0, z: 0};
 	scale: number = 1.0;
 	rotation: Quat = {x: 0, y: 0, z: 0, w: 1};
 
-	public getPoints(): [Color, Vec3[]][]{
-		let out: [Color, Vec3[]][] = [...this.points];
+	public getPoints(): [string, Vec3[]][]{
+		let out: [string, Vec3[]][] = [...this.points.map<[string, Vec3[]]>(p => [p[0], p[1].slice()])];
 
 		for(const child of this.children){
 			out.push(...child.getPoints());
 		}
 
-		out = out.map(([color, points]) => {
-			return [color, points.map(p => {
-				let tmp: Vec3 = {...p};
-
-				tmp = applyRotation(vecToQuat(tmp), this.rotation);
+		for(let i = 0; i < out.length; i++){
+			const [color, points] = out[i];
+			for(let j = 0; j < points.length; j++){
+				let tmp = applyRotation(vecToQuat(out[i][1][j]), this.rotation);
 
 				tmp.x = tmp.x * this.scale + this.position.x;
 				tmp.y = tmp.y * this.scale + this.position.y;
 				tmp.z = tmp.z * this.scale + this.position.z;
 
-				return tmp;
-			})];
-		});
+				out[i][1][j] = tmp;
+			}
+		}
+
 		return out;
 	}
 }
@@ -274,7 +274,7 @@ class Cube3D{
 
 					cubie.children.push(...cubeFaces[i].map<[Color, [Vec3, Vec3]]>(([side, color]) => [color, sideInfo[side]]).map(([color, [pos, axis]]) => {
 						let tmp = new Group();
-						tmp.points = [[color, SQUARE]];
+						tmp.points = [[colorToHex(color), SQUARE]];
 						tmp.position = pos;
 						tmp.rotation = qFromAxisRotation(axis, -Math.PI / 2);
 
@@ -346,7 +346,7 @@ export default function Rubiks3D({}){
 			square = square.map(({x, y, z}) => ({x: x * VIEW_SCALE, y: y * VIEW_SCALE, z: z}));
 			square = square.map(({x, y, z}) => ({x: (x + 1) * VIEW_SIZE / 2, y: (y + 1) * VIEW_SIZE / 2, z: 0}));
 
-			ctx.fillStyle = colorToHex(color);
+			ctx.fillStyle = color;
 
 			ctx.beginPath();
 			ctx.moveTo(square[0].x, square[0].y);
