@@ -327,6 +327,45 @@ export default function Rubiks3D({}){
 		canvas.current.width = 800;
 		canvas.current.height = canvas.current.width;
 
+		const keys: Map<string, () => void> = new Map([
+			["KeyJ", () => rotate({move: Move.U, twist: Twist.CW })],
+			["KeyF", () => rotate({move: Move.U, twist: Twist.CCW})],
+			["KeyS", () => rotate({move: Move.D, twist: Twist.CW })],
+			["KeyL", () => rotate({move: Move.D, twist: Twist.CCW})],
+			["KeyH", () => rotate({move: Move.F, twist: Twist.CW })],
+			["KeyG", () => rotate({move: Move.F, twist: Twist.CCW})],
+			["KeyW", () => rotate({move: Move.B, twist: Twist.CW })],
+			["KeyO", () => rotate({move: Move.B, twist: Twist.CCW})],
+			["KeyD", () => rotate({move: Move.L, twist: Twist.CW })],
+			["KeyE", () => rotate({move: Move.L, twist: Twist.CCW})],
+			["KeyI", () => rotate({move: Move.R, twist: Twist.CW })],
+			["KeyK", () => rotate({move: Move.R, twist: Twist.CCW})],
+
+			["KeyV",   () => rotate({move: Move.l, twist: Twist.CW })],
+			["KeyR",   () => rotate({move: Move.l, twist: Twist.CCW})],
+			["KeyU",   () => rotate({move: Move.r, twist: Twist.CW })],
+			["KeyM",   () => rotate({move: Move.r, twist: Twist.CCW})],
+			["Comma",  () => rotate({move: Move.u, twist: Twist.CW })],
+			["KeyC",   () => rotate({move: Move.u, twist: Twist.CCW})],
+			["KeyZ",   () => rotate({move: Move.d, twist: Twist.CW })],
+			["Slash",  () => rotate({move: Move.d, twist: Twist.CCW})],
+			["KeyX",   () => rotate({move: Move.M, twist: Twist.CCW})],
+			["Period", () => rotate({move: Move.M, twist: Twist.CCW})],
+
+			["Semicolon", () => rotate({move: Move.y, twist: Twist.CW })],
+			["KeyA",      () => rotate({move: Move.y, twist: Twist.CCW})],
+			["KeyP",      () => rotate({move: Move.z, twist: Twist.CW })],
+			["KeyQ",      () => rotate({move: Move.z, twist: Twist.CCW})],
+			["KeyY",      () => rotate({move: Move.x, twist: Twist.CW })],
+			["KeyN",      () => rotate({move: Move.x, twist: Twist.CCW})],
+		]);
+
+		document.addEventListener("keydown", ev => {
+			if(keys.has(ev.code)){
+				keys.get(ev.code)!();
+			}
+		});
+
 		updateRoot();
 		render();
 	}, [canvas]);
@@ -394,7 +433,7 @@ export default function Rubiks3D({}){
 
 		const out: Animation = {
 			elapsed: 0,
-			duration: 100,
+			duration: 80,
 			update: function(){
 				const amount = Math.PI / 2 * [1, 2, -1][turn.twist] * this.elapsed / this.duration;
 				rotateGroup.current!.rotation = qFromAxisRotation(axis, amount);
