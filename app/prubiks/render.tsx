@@ -123,10 +123,55 @@ interface Animation{
 	end: () => void;
 }
 
+
+const SIDE_COLORS: {[key in Side]: Color} = {
+	[Side.UP]:    COLORS.WHITE,
+	[Side.DOWN]:  COLORS.YELLOW,
+	[Side.FRONT]: COLORS.GREEN,
+	[Side.BACK]:  COLORS.BLUE,
+	[Side.LEFT]:  COLORS.ORANGE,
+	[Side.RIGHT]: COLORS.RED,
+};
+
 class Cube3D{
 	raw: RubiksCube;
 
 	private root: Group = new Group();
+
+	private static CENTERS = [
+		[Side.UP   ], // 0
+		[Side.DOWN ], // 1
+		[Side.FRONT], // 2
+		[Side.BACK ], // 3
+		[Side.LEFT ], // 4
+		[Side.RIGHT], // 5
+	];
+
+	private static EDGES = [
+		[Side.UP,    Side.FRONT], //  0
+		[Side.UP,    Side.BACK ], //  1
+		[Side.UP,    Side.LEFT ], //  2
+		[Side.UP,    Side.RIGHT], //  3
+		[Side.DOWN,  Side.FRONT], //  4
+		[Side.DOWN,  Side.BACK ], //  5
+		[Side.DOWN,  Side.LEFT ], //  6
+		[Side.DOWN,  Side.RIGHT], //  7
+		[Side.FRONT, Side.LEFT ], //  8
+		[Side.FRONT, Side.RIGHT], //  9
+		[Side.BACK,  Side.LEFT ], // 10
+		[Side.BACK,  Side.RIGHT], // 11
+	];
+
+	private static CORNERS = [
+		[Side.UP,   Side.FRONT, Side.LEFT ], // 0
+		[Side.UP,   Side.RIGHT, Side.FRONT], // 1
+		[Side.UP,   Side.LEFT,  Side.BACK ], // 2
+		[Side.UP,   Side.BACK,  Side.RIGHT], // 3
+		[Side.DOWN, Side.LEFT,  Side.FRONT], // 4
+		[Side.DOWN, Side.FRONT, Side.RIGHT], // 5
+		[Side.DOWN, Side.BACK,  Side.LEFT ], // 6
+		[Side.DOWN, Side.RIGHT, Side.BACK ], // 7
+	];
 
 	constructor(cube?: RubiksCube){
 		if(cube == undefined){
@@ -145,6 +190,18 @@ class Cube3D{
 		return out;
 	}
 
+	getEdge(idx: number): Color[]{
+		return this.shift(Cube3D.EDGES[this.raw.edgePos[idx]], this.raw.edgeOri[idx]).map(s => SIDE_COLORS[s]);
+	}
+	getCorner(idx: number): Color[]{
+		let s = this.raw.cornerOri[idx]
+		if(Math.floor(Cube3D.CORNERS[idx][1] / 2) != 1) s = [0, 2, 1][s];
+
+		let out = this.shift(Cube3D.CORNERS[this.raw.cornerPos[idx]], s);
+
+		return out.map(s => SIDE_COLORS[s]);
+	}
+
 	public update(): void{
 		const SCALE = 0.85;
 		const SQUARE = [
@@ -160,108 +217,54 @@ class Cube3D{
 			[Side.LEFT]:  [{x: -1, y:  0, z:  0}, {x: 0, y: 1, z: 0}],
 			[Side.RIGHT]: [{x:  1, y:  0, z:  0}, {x: 0, y: 1, z: 0}],
 		};
-
-		const sideColors: {[key in Side]: Color} = {
-			[Side.UP]:    COLORS.WHITE,
-			[Side.DOWN]:  COLORS.YELLOW,
-			[Side.FRONT]: COLORS.GREEN,
-			[Side.BACK]:  COLORS.BLUE,
-			[Side.LEFT]:  COLORS.ORANGE,
-			[Side.RIGHT]: COLORS.RED,
-		};
-
-		const centers = [
-			[Side.UP   ], // 0
-			[Side.DOWN ], // 1
-			[Side.FRONT], // 2
-			[Side.BACK ], // 3
-			[Side.LEFT ], // 4
-			[Side.RIGHT], // 5
-		];
-
-		const edges = [
-			[Side.UP,    Side.FRONT], //  0
-			[Side.UP,    Side.BACK ], //  1
-			[Side.UP,    Side.LEFT ], //  2
-			[Side.UP,    Side.RIGHT], //  3
-			[Side.DOWN,  Side.FRONT], //  4
-			[Side.DOWN,  Side.BACK ], //  5
-			[Side.DOWN,  Side.LEFT ], //  6
-			[Side.DOWN,  Side.RIGHT], //  7
-			[Side.FRONT, Side.LEFT ], //  8
-			[Side.FRONT, Side.RIGHT], //  9
-			[Side.BACK,  Side.LEFT ], // 10
-			[Side.BACK,  Side.RIGHT], // 11
-		];
-
-		const corners = [
-			[Side.UP,   Side.FRONT, Side.LEFT ], // 0
-			[Side.UP,   Side.RIGHT, Side.FRONT], // 1
-			[Side.UP,   Side.LEFT,  Side.BACK ], // 2
-			[Side.UP,   Side.BACK,  Side.RIGHT], // 3
-			[Side.DOWN, Side.LEFT,  Side.FRONT], // 4
-			[Side.DOWN, Side.FRONT, Side.RIGHT], // 5
-			[Side.DOWN, Side.BACK,  Side.LEFT ], // 6
-			[Side.DOWN, Side.RIGHT, Side.BACK ], // 7
-		];
-
-		const getEdge = (idx: number) => this.shift(edges[this.raw.edgePos[idx]], this.raw.edgeOri[idx]).map(s => sideColors[s]);
-		const getCorner = (idx: number) => {
-			let s = this.raw.cornerOri[idx]
-			if(Math.floor(corners[idx][1] / 2) != 1) s = [0, 2, 1][s];
-
-			let out = this.shift(corners[this.raw.cornerPos[idx]], s);
-
-			return out.map(s => sideColors[s]);
-		}
 		const arreq = <T,>(arr1: T[], arr2: T[]) => {
 			if(arr1.length != arr2.length) return false;
 			return arr1.every((a, i) => a == arr2[i]);
 		};
 		const cubeFaces: [Side, Color][][] = [
-			corners[2],
-			edges[1],
-			corners[3],
-			edges[2],
-			centers[0],
-			edges[3],
-			corners[0],
-			edges[0],
-			corners[1],
-			edges[10],
-			centers[3],
-			edges[11],
-			centers[4],
-			centers[5],
-			edges[8],
-			centers[2],
-			edges[9],
-			corners[6],
-			edges[5],
-			corners[7],
-			edges[6],
-			centers[1],
-			edges[7],
-			corners[4],
-			edges[4],
-			corners[5],
+			Cube3D.CORNERS[2],
+			Cube3D.EDGES[1],
+			Cube3D.CORNERS[3],
+			Cube3D.EDGES[2],
+			Cube3D.CENTERS[0],
+			Cube3D.EDGES[3],
+			Cube3D.CORNERS[0],
+			Cube3D.EDGES[0],
+			Cube3D.CORNERS[1],
+			Cube3D.EDGES[10],
+			Cube3D.CENTERS[3],
+			Cube3D.EDGES[11],
+			Cube3D.CENTERS[4],
+			Cube3D.CENTERS[5],
+			Cube3D.EDGES[8],
+			Cube3D.CENTERS[2],
+			Cube3D.EDGES[9],
+			Cube3D.CORNERS[6],
+			Cube3D.EDGES[5],
+			Cube3D.CORNERS[7],
+			Cube3D.EDGES[6],
+			Cube3D.CENTERS[1],
+			Cube3D.EDGES[7],
+			Cube3D.CORNERS[4],
+			Cube3D.EDGES[4],
+			Cube3D.CORNERS[5],
 		].map<[Side, Color][]>(s => {
 			let colors: Color[];
 			if(s.length == 3){
-				let idx = corners.findIndex(c => arreq(c, s));
+				let idx = Cube3D.CORNERS.findIndex(c => arreq(c, s));
 				if(idx < 0) console.error("INVALID CORNER INDEX");
 
-				colors = getCorner(idx);
+				colors = this.getCorner(idx);
 			}else if(s.length == 2){
-				let idx = edges.findIndex(e => arreq(e, s));
+				let idx = Cube3D.EDGES.findIndex(e => arreq(e, s));
 				if(idx < 0) console.error("INVALID EDGE INDEX");
 
-				colors = getEdge(idx);
+				colors = this.getEdge(idx);
 			}else{
-				let idx = centers.findIndex(e => arreq(e, s));
+				let idx = Cube3D.CENTERS.findIndex(e => arreq(e, s));
 				if(idx < 0) console.error("INVALID CENTER INDEX");
 
-				colors = centers[this.raw.centers[idx]].map(s => sideColors[s]);
+				colors = Cube3D.CENTERS[this.raw.centers[idx]].map(s => SIDE_COLORS[s]);
 			}
 
 			return colors.map((c, i) => [s[i], c]);
@@ -390,7 +393,7 @@ export default function Rubiks3D({}){
 			[Move.l, [{x:  1, y:  0, z:  0}, [ 0,  1,  3,  4,  6,  7,  9, 10, 12, 14, 15, 17, 18, 20, 21, 23, 24].reverse()]],
 			[Move.r, [{x: -1, y:  0, z:  0}, [ 1,  2,  4,  5,  7,  8, 10, 11, 13, 15, 16, 18, 19, 21, 22, 24, 25].reverse()]],
 
-			[Move.x, [{x:  1, y:  0, z:  0}, [...new Array(26).keys()].reverse()]],
+			[Move.x, [{x: -1, y:  0, z:  0}, [...new Array(26).keys()].reverse()]],
 			[Move.y, [{x:  0, y:  1, z:  0}, [...new Array(26).keys()].reverse()]],
 			[Move.z, [{x:  0, y:  0, z:  1}, [...new Array(26).keys()].reverse()]],
 		]);

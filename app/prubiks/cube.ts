@@ -88,7 +88,7 @@ export class RubiksCube{
 		for(let i = 0; i < 1 + turn.twist; i++){
 			if(RubiksCube.TURN_COMPOSITION.has(turn.move)){
 				RubiksCube.TURN_COMPOSITION.get(turn.move)!.forEach(t => this.turn(t));
-				break;
+				continue;
 			}
 
 			if(RubiksCube.CENTER_POS_TURN_MAPPINGS.has(turn.move)){
