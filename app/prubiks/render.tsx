@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { Turn } from "./cube";
-import { RubiksCube, Side, Twist } from "./cube";
+import { Move, RubiksCube, Side, Twist } from "./cube";
 
 interface Color{
 	r: number,
@@ -363,16 +363,16 @@ export default function Rubiks3D({}){
 	let aqueue = useRef<Animation[]>([]);
 	let rotateGroup = useRef<Group>(null);
 	const rotate = (turn: Turn) => {
-		const SIDE_ROTATION_INCICES: Map<Side, [Vec3, number[]]> = new Map([
-			[Side.UP,    [{x:  0, y:  1, z:  0}, [ 0,  1,  2,  3,  4,  5,  6,  7,  8].reverse()]],
-			[Side.DOWN,  [{x:  0, y: -1, z:  0}, [17, 18, 19, 20, 21, 22, 23, 24, 25].reverse()]],
-			[Side.FRONT, [{x:  0, y:  0, z:  1}, [ 6,  7,  8, 14, 15, 16, 23, 24, 25].reverse()]],
-			[Side.BACK,  [{x:  0, y:  0, z: -1}, [ 0,  1,  2,  9, 10, 11, 17, 18, 19].reverse()]],
-			[Side.LEFT,  [{x:  1, y:  0, z:  0}, [ 0,  3,  6,  9, 12, 14, 17, 20, 23].reverse()]],
-			[Side.RIGHT, [{x: -1, y:  0, z:  0}, [ 2,  5,  8, 11, 13, 16, 19, 22, 25].reverse()]],
+		const MOVE_ROTATION_INCICES: Map<Move, [Vec3, number[]]> = new Map([
+			[Move.U, [{x:  0, y:  1, z:  0}, [ 0,  1,  2,  3,  4,  5,  6,  7,  8].reverse()]],
+			[Move.D, [{x:  0, y: -1, z:  0}, [17, 18, 19, 20, 21, 22, 23, 24, 25].reverse()]],
+			[Move.F, [{x:  0, y:  0, z:  1}, [ 6,  7,  8, 14, 15, 16, 23, 24, 25].reverse()]],
+			[Move.B, [{x:  0, y:  0, z: -1}, [ 0,  1,  2,  9, 10, 11, 17, 18, 19].reverse()]],
+			[Move.L, [{x:  1, y:  0, z:  0}, [ 0,  3,  6,  9, 12, 14, 17, 20, 23].reverse()]],
+			[Move.R, [{x: -1, y:  0, z:  0}, [ 2,  5,  8, 11, 13, 16, 19, 22, 25].reverse()]],
 		]);
 
-		const [axis, indices] = SIDE_ROTATION_INCICES.get(turn.side)!;
+		const [axis, indices] = MOVE_ROTATION_INCICES.get(turn.move)!;
 		const cubeGroup = root.children[0];
 
 		const out: Animation = {
