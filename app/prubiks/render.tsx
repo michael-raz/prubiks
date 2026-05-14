@@ -124,53 +124,71 @@ interface Animation{
 }
 
 
-const SIDE_COLORS: {[key in Side]: Color} = {
-	[Side.UP]:    COLORS.WHITE,
-	[Side.DOWN]:  COLORS.YELLOW,
-	[Side.FRONT]: COLORS.GREEN,
-	[Side.BACK]:  COLORS.BLUE,
-	[Side.LEFT]:  COLORS.ORANGE,
-	[Side.RIGHT]: COLORS.RED,
+const SIDE_COLORS: {[key in Side]: string} = {
+	[Side.UP]:    colorToHex(COLORS.WHITE),
+	[Side.DOWN]:  colorToHex(COLORS.YELLOW),
+	[Side.FRONT]: colorToHex(COLORS.GREEN),
+	[Side.BACK]:  colorToHex(COLORS.BLUE),
+	[Side.LEFT]:  colorToHex(COLORS.ORANGE),
+	[Side.RIGHT]: colorToHex(COLORS.RED),
 };
+
+const CENTERS = [
+	[Side.UP   ], // 0
+	[Side.DOWN ], // 1
+	[Side.FRONT], // 2
+	[Side.BACK ], // 3
+	[Side.LEFT ], // 4
+	[Side.RIGHT], // 5
+];
+const EDGES = [
+	[Side.UP,    Side.FRONT], //  0
+	[Side.UP,    Side.BACK ], //  1
+	[Side.UP,    Side.LEFT ], //  2
+	[Side.UP,    Side.RIGHT], //  3
+	[Side.DOWN,  Side.FRONT], //  4
+	[Side.DOWN,  Side.BACK ], //  5
+	[Side.DOWN,  Side.LEFT ], //  6
+	[Side.DOWN,  Side.RIGHT], //  7
+	[Side.FRONT, Side.LEFT ], //  8
+	[Side.FRONT, Side.RIGHT], //  9
+	[Side.BACK,  Side.LEFT ], // 10
+	[Side.BACK,  Side.RIGHT], // 11
+];
+const CORNERS = [
+	[Side.UP,   Side.FRONT, Side.LEFT ], // 0
+	[Side.UP,   Side.RIGHT, Side.FRONT], // 1
+	[Side.UP,   Side.LEFT,  Side.BACK ], // 2
+	[Side.UP,   Side.BACK,  Side.RIGHT], // 3
+	[Side.DOWN, Side.LEFT,  Side.FRONT], // 4
+	[Side.DOWN, Side.FRONT, Side.RIGHT], // 5
+	[Side.DOWN, Side.BACK,  Side.LEFT ], // 6
+	[Side.DOWN, Side.RIGHT, Side.BACK ], // 7
+];
+
+enum Cubie{
+	Center,
+	Edge,
+	Corner,
+}
 
 class Cube3D{
 	raw: RubiksCube;
 
 	private root: Group = new Group();
 
-	private static CENTERS = [
-		[Side.UP   ], // 0
-		[Side.DOWN ], // 1
-		[Side.FRONT], // 2
-		[Side.BACK ], // 3
-		[Side.LEFT ], // 4
-		[Side.RIGHT], // 5
-	];
+	private static CUBIES: [Cubie, number][] = [
+		[Cubie.Corner, 2], [Cubie.Edge,   1], [Cubie.Corner, 3],
+		[Cubie.Edge,   2], [Cubie.Center, 0], [Cubie.Edge,   3],
+		[Cubie.Corner, 0], [Cubie.Edge,   0], [Cubie.Corner, 1],
 
-	private static EDGES = [
-		[Side.UP,    Side.FRONT], //  0
-		[Side.UP,    Side.BACK ], //  1
-		[Side.UP,    Side.LEFT ], //  2
-		[Side.UP,    Side.RIGHT], //  3
-		[Side.DOWN,  Side.FRONT], //  4
-		[Side.DOWN,  Side.BACK ], //  5
-		[Side.DOWN,  Side.LEFT ], //  6
-		[Side.DOWN,  Side.RIGHT], //  7
-		[Side.FRONT, Side.LEFT ], //  8
-		[Side.FRONT, Side.RIGHT], //  9
-		[Side.BACK,  Side.LEFT ], // 10
-		[Side.BACK,  Side.RIGHT], // 11
-	];
+		[Cubie.Edge,  10], [Cubie.Center, 3], [Cubie.Edge,  11],
+		[Cubie.Center, 4],                    [Cubie.Center, 5],
+		[Cubie.Edge,   8], [Cubie.Center, 2], [Cubie.Edge,   9],
 
-	private static CORNERS = [
-		[Side.UP,   Side.FRONT, Side.LEFT ], // 0
-		[Side.UP,   Side.RIGHT, Side.FRONT], // 1
-		[Side.UP,   Side.LEFT,  Side.BACK ], // 2
-		[Side.UP,   Side.BACK,  Side.RIGHT], // 3
-		[Side.DOWN, Side.LEFT,  Side.FRONT], // 4
-		[Side.DOWN, Side.FRONT, Side.RIGHT], // 5
-		[Side.DOWN, Side.BACK,  Side.LEFT ], // 6
-		[Side.DOWN, Side.RIGHT, Side.BACK ], // 7
+		[Cubie.Corner, 6], [Cubie.Edge,   5], [Cubie.Corner, 7],
+		[Cubie.Edge,   6], [Cubie.Center, 1], [Cubie.Edge,   7],
+		[Cubie.Corner, 4], [Cubie.Edge,   4], [Cubie.Corner, 5],
 	];
 
 	constructor(cube?: RubiksCube){
@@ -178,31 +196,7 @@ class Cube3D{
 			cube = new RubiksCube();
 		}
 		this.raw = cube;
-	}
 
-	private shift<T>(arr: T[], count: number): T[]{
-		if(arr.length == 0) return [];
-
-		let out = arr.slice();
-		for(let i = 0; i < count; i++){
-			out.unshift(out.pop()!);
-		}
-		return out;
-	}
-
-	getEdge(idx: number): Color[]{
-		return this.shift(Cube3D.EDGES[this.raw.edgePos[idx]], this.raw.edgeOri[idx]).map(s => SIDE_COLORS[s]);
-	}
-	getCorner(idx: number): Color[]{
-		let s = this.raw.cornerOri[idx]
-		if(Math.floor(Cube3D.CORNERS[idx][1] / 2) != 1) s = [0, 2, 1][s];
-
-		let out = this.shift(Cube3D.CORNERS[this.raw.cornerPos[idx]], s);
-
-		return out.map(s => SIDE_COLORS[s]);
-	}
-
-	public update(): void{
 		const SCALE = 0.85;
 		const SQUARE = [
 			{x: -1, y: -1, z: 0}, {x:  1, y: -1, z: 0},
@@ -217,60 +211,6 @@ class Cube3D{
 			[Side.LEFT]:  [{x: -1, y:  0, z:  0}, {x: 0, y: 1, z: 0}],
 			[Side.RIGHT]: [{x:  1, y:  0, z:  0}, {x: 0, y: 1, z: 0}],
 		};
-		const arreq = <T,>(arr1: T[], arr2: T[]) => {
-			if(arr1.length != arr2.length) return false;
-			return arr1.every((a, i) => a == arr2[i]);
-		};
-		const cubeFaces: [Side, Color][][] = [
-			Cube3D.CORNERS[2],
-			Cube3D.EDGES[1],
-			Cube3D.CORNERS[3],
-			Cube3D.EDGES[2],
-			Cube3D.CENTERS[0],
-			Cube3D.EDGES[3],
-			Cube3D.CORNERS[0],
-			Cube3D.EDGES[0],
-			Cube3D.CORNERS[1],
-			Cube3D.EDGES[10],
-			Cube3D.CENTERS[3],
-			Cube3D.EDGES[11],
-			Cube3D.CENTERS[4],
-			Cube3D.CENTERS[5],
-			Cube3D.EDGES[8],
-			Cube3D.CENTERS[2],
-			Cube3D.EDGES[9],
-			Cube3D.CORNERS[6],
-			Cube3D.EDGES[5],
-			Cube3D.CORNERS[7],
-			Cube3D.EDGES[6],
-			Cube3D.CENTERS[1],
-			Cube3D.EDGES[7],
-			Cube3D.CORNERS[4],
-			Cube3D.EDGES[4],
-			Cube3D.CORNERS[5],
-		].map<[Side, Color][]>(s => {
-			let colors: Color[];
-			if(s.length == 3){
-				let idx = Cube3D.CORNERS.findIndex(c => arreq(c, s));
-				if(idx < 0) console.error("INVALID CORNER INDEX");
-
-				colors = this.getCorner(idx);
-			}else if(s.length == 2){
-				let idx = Cube3D.EDGES.findIndex(e => arreq(e, s));
-				if(idx < 0) console.error("INVALID EDGE INDEX");
-
-				colors = this.getEdge(idx);
-			}else{
-				let idx = Cube3D.CENTERS.findIndex(e => arreq(e, s));
-				if(idx < 0) console.error("INVALID CENTER INDEX");
-
-				colors = Cube3D.CENTERS[this.raw.centers[idx]].map(s => SIDE_COLORS[s]);
-			}
-
-			return colors.map((c, i) => [s[i], c]);
-		});
-
-		this.root.children = [];
 
 		let pos: Vec3 = {x: 0, y: 0, z: 0};
 		let i = 0;
@@ -287,9 +227,11 @@ class Cube3D{
 					};
 					cubie.scale = 1 / 3;
 
-					cubie.children.push(...cubeFaces[i].map<[Color, [Vec3, Vec3]]>(([side, color]) => [color, sideInfo[side]]).map(([color, [pos, axis]]) => {
+					cubie.children.push(...this.getPiece(i).map(([side, color]) => {
+						const [pos, axis] = sideInfo[side];
+
 						let tmp = new Group();
-						tmp.points = [[colorToHex(color), SQUARE]];
+						tmp.points = [[color, SQUARE]];
 						tmp.position = pos;
 						tmp.rotation = qFromAxisRotation(axis, -Math.PI / 2);
 
@@ -300,6 +242,52 @@ class Cube3D{
 					i++;
 				}
 			}
+		}
+	}
+
+	private shift<T>(arr: T[], count: number): T[]{
+		if(arr.length == 0) return [];
+
+		let out = arr.slice();
+		for(let i = 0; i < count; i++){
+			out.unshift(out.pop()!);
+		}
+		return out;
+	}
+
+	private getPieceSides(idx: number): Side[]{
+		const [cType, cidx] = Cube3D.CUBIES[idx];
+		return [CENTERS, EDGES, CORNERS][cType][cidx];
+	}
+	private getPieceColors(idx: number): string[]{
+		const [cType, cidx] = Cube3D.CUBIES[idx];
+		switch(cType){
+			case Cubie.Center:{
+				return CENTERS[this.raw.centers[cidx]].map(s => SIDE_COLORS[s]);
+			}
+			case Cubie.Edge:{
+				return this.shift(EDGES[this.raw.edgePos[cidx]], this.raw.edgeOri[cidx]).map(s => SIDE_COLORS[s]);
+			}
+			case Cubie.Corner:{
+				let s = this.raw.cornerOri[cidx];
+				if(Math.floor(CORNERS[cidx][1] / 2) != 1) s = [0, 2, 1][s];
+
+				let out = this.shift(CORNERS[this.raw.cornerPos[cidx]], s);
+
+				return out.map(s => SIDE_COLORS[s]);
+			}
+		}
+	}
+	private getPiece(idx: number): [Side, string][]{
+		const s = this.getPieceSides(idx);
+		return this.getPieceColors(idx).map((c, i) => [s[i], c]);
+	}
+
+	public update(): void{
+		for(let i = 0; i < this.root.children.length; i++){
+			this.getPieceColors(i).forEach((c, j) => {
+				this.root.children[i].children[j].points[0][0] = c;
+			});
 		}
 	}
 
@@ -314,8 +302,8 @@ export default function Rubiks3D({}){
 	const VIEW_SCALE = 4;
 
 	let canvas = useRef<HTMLCanvasElement>(null);
-	let [cube,] = useState(new Cube3D());
-	let [root, setRoot] = useState(cube.getGroup());
+	let [cube,] = useState(() => new Cube3D());
+	let [root, setRoot] = useState(() => cube.getGroup());
 
 	const updateRoot = () => {
 		let out = cube.getGroup();
@@ -415,6 +403,11 @@ export default function Rubiks3D({}){
 				cubeGroup.children.push(rotateGroup.current);
 			},
 			end: () => {
+				cubeGroup.children.pop();
+				for(const i of indices.reverse()){
+					cubeGroup.children.splice(i, 0, rotateGroup.current!.children.pop()!);
+				}
+
 				cube.raw.turn(turn);
 				updateRoot();
 			},
