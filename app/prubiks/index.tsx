@@ -1,4 +1,5 @@
-import Rubiks3D from "./render";
+import { Rubiks2D, Rubiks3D } from "./render";
+import { RubiksCube } from "./cube";
 
 export function Root(){
 	return (
