@@ -8,6 +8,10 @@ interface Color{
 	g: number,
 	b: number,
 }
+interface Vec2{
+	x: number;
+	y: number;
+};
 interface Vec3{
 	x: number;
 	y: number;
@@ -195,10 +199,38 @@ const CUBIES: [Cubie, number][] = [
 	[Cubie.Corner, 4], [Cubie.Edge,   4], [Cubie.Corner, 5],
 ];
 
+function getPieceSides(idx: number): Side[]{
+	const [cType, cidx] = CUBIES[idx];
+	return [CENTERS, EDGES, CORNERS][cType][cidx];
+}
+function getPieceColors(cube: RubiksCube, idx: number): string[]{
+	const [cType, cidx] = CUBIES[idx];
+	switch(cType){
+		case Cubie.Center:{
+			return CENTERS[cube.centers[cidx]].map(s => SIDE_COLORS[s]);
+		}
+		case Cubie.Edge:{
+			return shift(EDGES[cube.edgePos[cidx]], cube.edgeOri[cidx]).map(s => SIDE_COLORS[s]);
+		}
+		case Cubie.Corner:{
+			let s = cube.cornerOri[cidx];
+			if(Math.floor(CORNERS[cidx][1] / 2) != 1) s = [0, 2, 1][s];
+
+			let out = shift(CORNERS[cube.cornerPos[cidx]], s);
+
+			return out.map(s => SIDE_COLORS[s]);
+		}
+	}
+}
+function getPiece(cube: RubiksCube, idx: number, side: Side): string{
+	const s = getPieceSides(idx);
+	return getPieceColors(cube, idx)[s.indexOf(side)];
+}
+
 class Cube2D{
 	raw: RubiksCube;
 
-	private root: Group = new Group();
+	private shapes: [string, Vec2[]][] = [];
 
 	private static FACES: {[key in Side]: number[]} = {
 		[Side.UP]:    [ 0,  1,  2,  3,  4,  5,  6,  7,  8],
@@ -215,9 +247,9 @@ class Cube2D{
 		}
 		this.raw = cube;
 
-		const SQUARE = [
-			{x: 0, y: 0, z: 0}, {x: 1, y: 0, z: 0},
-			{x: 1, y: 1, z: 0}, {x: 0, y: 1, z: 0},
+		const SQUARE: Vec2[] = [
+			{x: 0, y: 0}, {x: 1, y: 0},
+			{x: 1, y: 1}, {x: 0, y: 1},
 		];
 
 		const faceDist = 0.2;
@@ -233,70 +265,49 @@ class Cube2D{
 		};
 
 		for(let face: Side = 0; face < 6; face++){
-			let f = new Group();
-			f.position = {
+			let f: Vec2 = {
 				x: faceInfo[face].x * (3 + faceDist + cubieDist * 3),
 				y: faceInfo[face].y * (3 + faceDist + cubieDist * 3),
-				z: 0,
 			};
 
 			for(let i = 0; i < 9; i++){
 				let x = i % 3;
 				let y = Math.floor(i / 3);
 
-				let tmp = new Group();
-				tmp.position = {x: x * (1 + cubieDist), y: y * (1 + cubieDist), z: 0};
-				tmp.points = [[this.getPiece(Cube2D.FACES[face][i], face), SQUARE]];
-
-				f.children.push(tmp);
-			}
-			this.root.children.push(f);
-		}
-
-		this.root.scale = 1 / Math.max(...this.root.getPoints().map(([, s]) => Math.max(...s.map(p => p.x)))) * 2;
-		this.root.position = {x: -1, y: -1, z: 0};
-	}
-
-	private getPieceSides(idx: number): Side[]{
-		const [cType, cidx] = CUBIES[idx];
-		return [CENTERS, EDGES, CORNERS][cType][cidx];
-	}
-	private getPieceColors(idx: number): string[]{
-		const [cType, cidx] = CUBIES[idx];
-		switch(cType){
-			case Cubie.Center:{
-				return CENTERS[this.raw.centers[cidx]].map(s => SIDE_COLORS[s]);
-			}
-			case Cubie.Edge:{
-				return shift(EDGES[this.raw.edgePos[cidx]], this.raw.edgeOri[cidx]).map(s => SIDE_COLORS[s]);
-			}
-			case Cubie.Corner:{
-				let s = this.raw.cornerOri[cidx];
-				if(Math.floor(CORNERS[cidx][1] / 2) != 1) s = [0, 2, 1][s];
-
-				let out = shift(CORNERS[this.raw.cornerPos[cidx]], s);
-
-				return out.map(s => SIDE_COLORS[s]);
+				this.shapes.push([
+					getPiece(this.raw, Cube2D.FACES[face][i], face),
+					SQUARE.map<Vec2>(s => {
+						return {
+							x: s.x + f.x + x * (1 + cubieDist),
+							y: s.y + f.y + y * (1 + cubieDist),
+						};
+					}),
+				]);
 			}
 		}
-	}
-	private getPiece(idx: number, side: Side): string{
-		const s = this.getPieceSides(idx);
-		return this.getPieceColors(idx)[s.indexOf(side)];
+
+		const scale = 1 / Math.max(...this.shapes.map(([, s]) => s.map(p => p.x)).flat()) * 2;
+		const pos = {x: -1, y: -1, z: 0};
+
+		for(let shape of this.shapes){
+			for(let point of shape[1]){
+				point.x = point.x * scale + pos.x;
+				point.y = point.y * scale + pos.y;
+			}
+		}
 	}
 
 	public update(): void{
 		for(let face: Side = 0; face < 6; face++){
-			let f = this.root.children[face];
 			for(let i = 0; i < 9; i++){
-				f.children[i].points[0][0] = this.getPiece(Cube2D.FACES[face][i], face);
+				this.shapes[face * 9 + i][0] = getPiece(this.raw, Cube2D.FACES[face][i], face);
 			}
 		}
 	}
 
-	public getGroup(): Group{
+	public getPoints(): [string, Vec2[]][]{
 		this.update();
-		return this.root;
+		return this.shapes;
 	}
 }
 
@@ -341,7 +352,8 @@ class Cube3D{
 					};
 					cubie.scale = 1 / 3;
 
-					cubie.children.push(...this.getPiece(i).map(([side, color]) => {
+					cubie.children.push(...getPieceSides(i).map(side => {
+						const color = getPiece(this.raw, i, side);
 						const [pos, axis] = sideInfo[side];
 
 						let tmp = new Group();
@@ -359,37 +371,9 @@ class Cube3D{
 		}
 	}
 
-	private getPieceSides(idx: number): Side[]{
-		const [cType, cidx] = CUBIES[idx];
-		return [CENTERS, EDGES, CORNERS][cType][cidx];
-	}
-	private getPieceColors(idx: number): string[]{
-		const [cType, cidx] = CUBIES[idx];
-		switch(cType){
-			case Cubie.Center:{
-				return CENTERS[this.raw.centers[cidx]].map(s => SIDE_COLORS[s]);
-			}
-			case Cubie.Edge:{
-				return shift(EDGES[this.raw.edgePos[cidx]], this.raw.edgeOri[cidx]).map(s => SIDE_COLORS[s]);
-			}
-			case Cubie.Corner:{
-				let s = this.raw.cornerOri[cidx];
-				if(Math.floor(CORNERS[cidx][1] / 2) != 1) s = [0, 2, 1][s];
-
-				let out = shift(CORNERS[this.raw.cornerPos[cidx]], s);
-
-				return out.map(s => SIDE_COLORS[s]);
-			}
-		}
-	}
-	private getPiece(idx: number): [Side, string][]{
-		const s = this.getPieceSides(idx);
-		return this.getPieceColors(idx).map((c, i) => [s[i], c]);
-	}
-
 	public update(): void{
 		for(let i = 0; i < this.root.children.length; i++){
-			this.getPieceColors(i).forEach((c, j) => {
+			getPieceColors(this.raw, i).forEach((c, j) => {
 				this.root.children[i].children[j].points[0][0] = c;
 			});
 		}
@@ -401,16 +385,31 @@ class Cube3D{
 	}
 }
 
-export function Rubiks2D({cube: raw}: {cube?: RubiksCube}){
-	const VIEW_SIZE = 800;
+function drawPoints(ctx: CanvasRenderingContext2D, points: Vec2[], color: string){
+	ctx.fillStyle = color;
 
+	ctx.beginPath();
+	ctx.moveTo(points[0].x, points[0].y);
+	for(const p of points.slice(1)){
+		ctx.lineTo(p.x, p.y);
+	}
+
+	ctx.fill();
+	ctx.lineTo(points[0].x, points[0].y);
+	ctx.stroke();
+}
+
+const VIEW_SIZE = 800;
+const VIEW_SCALE = 4;
+
+export function Rubiks2D({cube: raw}: {cube?: RubiksCube}){
 	let canvas = useRef<HTMLCanvasElement>(null);
 	let [cube,] = useState(new Cube2D(raw));
 
 	useEffect(() => {
 		if(!canvas.current) return;
 
-		const points = cube.getGroup().getPoints();
+		const points = cube.getPoints();
 
 		canvas.current.width = VIEW_SIZE;
 		canvas.current.height = VIEW_SIZE * (
@@ -422,19 +421,8 @@ export function Rubiks2D({cube: raw}: {cube?: RubiksCube}){
 		ctx.fillStyle = "purple";
 		ctx.fillRect(0, 0, canvas.current.width, canvas.current.height);
 		for(let [color, square] of points){
-			square = square.map(({x, y, z}) => ({x: (x + 1) / 2 * VIEW_SIZE, y: (y + 1) / 2 * VIEW_SIZE, z: z}));
-
-			ctx.fillStyle = color;
-
-			ctx.beginPath();
-			ctx.moveTo(square[0].x, square[0].y);
-			for(const p of square.slice(1)){
-				ctx.lineTo(p.x, p.y);
-			}
-
-			ctx.fill();
-			ctx.lineTo(square[0].x, square[0].y);
-			ctx.stroke();
+			square = square.map(({x, y}) => ({x: (x + 1) / 2 * VIEW_SIZE, y: (y + 1) / 2 * VIEW_SIZE, z: 0}));
+			drawPoints(ctx, square, color);
 		}
 	}, [canvas])
 
@@ -442,9 +430,6 @@ export function Rubiks2D({cube: raw}: {cube?: RubiksCube}){
 }
 
 export function Rubiks3D({}){
-	const VIEW_SIZE = 800;
-	const VIEW_SCALE = 4;
-
 	let canvas = useRef<HTMLCanvasElement>(null);
 	let [cube,] = useState(() => new Cube3D());
 	let [root, setRoot] = useState(() => cube.getGroup());
@@ -532,17 +517,7 @@ export function Rubiks3D({}){
 			square = square.map(({x, y, z}) => ({x: x * VIEW_SCALE, y: y * VIEW_SCALE, z: z}));
 			square = square.map(({x, y, z}) => ({x: (x + 1) * VIEW_SIZE / 2, y: (y + 1) * VIEW_SIZE / 2, z: 0}));
 
-			ctx.fillStyle = color;
-
-			ctx.beginPath();
-			ctx.moveTo(square[0].x, square[0].y);
-			for(const p of square.slice(1)){
-				ctx.lineTo(p.x, p.y);
-			}
-
-			ctx.fill();
-			ctx.lineTo(square[0].x, square[0].y);
-			ctx.stroke();
+			drawPoints(ctx, square, color);
 		}
 	};
 
