@@ -84,6 +84,18 @@ export class RubiksCube{
 	constructor(){
 	}
 
+	clone(): RubiksCube{
+		let out = new RubiksCube();
+
+		out.centers = this.centers.slice();
+		out.edgePos = this.edgePos.slice();
+		out.edgeOri = this.edgeOri.slice();
+		out.cornerPos = this.cornerPos.slice();
+		out.cornerOri = this.cornerOri.slice();
+
+		return out;
+	}
+
 	turn(turn: Turn): RubiksCube{
 		for(let i = 0; i < 1 + turn.twist; i++){
 			if(RubiksCube.TURN_COMPOSITION.has(turn.move)){
@@ -119,6 +131,44 @@ export class RubiksCube{
 					this.cornerOri[i] = ORI_MAP[this.cornerOri[i]];
 				});
 			}
+		}
+
+		return this;
+	}
+
+	static parse(turns: string): Turn[]{
+		const FACES: {[key: string]: Move} = {
+			"U": Move.U,
+			"D": Move.D,
+			"F": Move.F,
+			"B": Move.B,
+			"L": Move.L,
+			"R": Move.R,
+			"M": Move.M,
+			"E": Move.E,
+			"S": Move.S,
+			"x": Move.x,
+			"y": Move.y,
+			"z": Move.z,
+			"u": Move.u,
+			"d": Move.d,
+			"f": Move.f,
+			"b": Move.b,
+			"l": Move.l,
+			"r": Move.r,
+		};
+		const DIRS: {[key: string]: Twist} = {
+			"": Twist.CW,
+			"2": Twist.DBL,
+			"'": Twist.CCW,
+		};
+
+		return turns.trim().replace(/\s+/g, " ").split(" ").map(turn => ({move: FACES[turn.charAt(0)], twist: DIRS[turn.charAt(1)]}));
+	}
+
+	parse(turns: string): RubiksCube{
+		for(const turn of RubiksCube.parse(turns)){
+			this.turn(turn);
 		}
 
 		return this;
