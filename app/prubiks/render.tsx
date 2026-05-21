@@ -136,9 +136,9 @@ function drawPoints(ctx: CanvasRenderingContext2D, points: Vec2[], color: string
 interface Animation{
 	elapsed: number;
 	duration: number;
-	update: () => void;
-	start: () => void;
-	end: () => void;
+	update: () => boolean;
+	start: () => boolean;
+	end: () => boolean;
 }
 
 const COLORS = {
@@ -462,6 +462,7 @@ class Cube3D{
 			update: function(){
 				const amount = Math.PI / 2 * [1, 2, -1][turn.twist] * (this.elapsed / this.duration);
 				rotateGroup!.rotation = qFromAxisRotation(axis, amount);
+				return true;
 			},
 			start: () => {
 				rotateGroup = new Group();
@@ -469,6 +470,7 @@ class Cube3D{
 					rotateGroup.children.push(...this.root.children.splice(i, 1));
 				}
 				this.root.children.push(rotateGroup);
+				return false;
 			},
 			end: () => {
 				this.root.children.pop();
@@ -478,6 +480,7 @@ class Cube3D{
 
 				this.raw.turn(turn);
 				this.update();
+				return true;
 			},
 		});
 	};
@@ -547,25 +550,28 @@ function RubiksBase(raw?: RubiksCube): [Cube3D, JSX.Element]{
 		let prev = new Date().getTime();
 		const update = () => {
 			const now = new Date().getTime();
+			const delta = now - prev;
+
+			let flag = false;
 
 			if(ani == undefined && cube.aqueue.length > 0){
 				ani = cube.aqueue.shift()!;
 				ani.elapsed = 0;
-				ani.start();
+				if(ani.start()) flag = true;
 			}
 
 			if(ani){
-				ani.elapsed += now - prev;
+				ani.elapsed += delta;
 				if(ani.elapsed >= ani.duration){
-					ani.end();
+					if(ani.end()) flag = true;
 					ani = undefined;
 				}else{
-					ani.update();
+					if(ani.update()) flag = true;
 				}
 			}
 
+			if(flag) render();
 			prev = now;
-			render();
 
 			handle = requestAnimationFrame(update);
 		}
