@@ -238,8 +238,8 @@ function getPiece(cube: RubiksCube, idx: number, side: Side): string{
 	return getPieceColors(cube, idx)[s.indexOf(side)];
 }
 
-const VIEW_SIZE = 800;
-const VIEW_SCALE = 4;
+const VIEW_SIZE = 200;
+const VIEW_SCALE = 4; // lower values -> perspective projection ; higher values -> orthographic projection
 const RUBIKS_KEY_BINDS: Map<string, Turn> = new Map([
 	["KeyJ", {move: Move.U, twist: Twist.CW }],
 	["KeyF", {move: Move.U, twist: Twist.CCW}],
@@ -332,13 +332,14 @@ class Cube2D{
 			}
 		}
 
-		const scale = 1 / Math.max(...this.shapes.map(([, s]) => s.map(p => p.x)).flat()) * 2;
+		const margin = 0.25;
+		const scale = 1 / Math.max(...this.shapes.map(([, s]) => s.map(p => p.x + margin * 2)).flat()) * 2;
 		const pos = {x: -1, y: -1, z: 0};
 
 		for(let shape of this.shapes){
 			for(let point of shape[1]){
-				point.x = point.x * scale + pos.x;
-				point.y = point.y * scale + pos.y;
+				point.x = (point.x + margin) * scale + pos.x;
+				point.y = (point.y + margin) * scale + pos.y;
 			}
 		}
 	}
@@ -597,22 +598,36 @@ export function RubiksAnimation({cube: rawCube, turns: rawTurns}: {cube?: Rubiks
 	const turns: Turn[] = rawTurns !== undefined ? RubiksCube.parseTurns(rawTurns):[];
 	const init = cube.raw.clone();
 
-	const kernel = {
-		elapsed: 0,
-		duration: 1000,
-		update: function(){},
-		start: function(){
-			turns.forEach(turn => cube.rotate(turn));
-		},
-		end: function(){
-			cube.raw = init.clone();
-			cube.update();
+	useEffect(() => {
+		const padding = {
+			elapsed: 0,
+			duration: 500,
+			update: () => false,
+			start: () => false,
+			end: () => false,
+		};
 
-			cube.aqueue.push(this);
-		},
-	};
-	turns.forEach(turn => cube.rotate(turn));
-	cube.aqueue.push(kernel);
+		const kernel = {
+			elapsed: 0,
+			duration: 500,
+			update: function(){
+				return false;
+			},
+			start: function(){
+				turns.forEach(turn => cube.rotate(turn));
+				return false;
+			},
+			end: function(){
+				cube.raw = init.clone();
+				cube.update();
+
+				cube.aqueue.push(this);
+				cube.aqueue.push(padding);
+				return true;
+			},
+		};
+		cube.aqueue.push(kernel);
+	}, []);
 
 	return out;
 }
@@ -648,8 +663,7 @@ export function Rubiks2D({cube: raw}: {cube?: RubiksCube}): JSX.Element{
 		);
 
 		let ctx = canvas.current?.getContext("2d")!;
-		ctx.fillStyle = "purple";
-		ctx.fillRect(0, 0, canvas.current.width, canvas.current.height);
+		ctx.clearRect(0, 0, canvas.current.width, canvas.current.height);
 		for(let [color, square] of points){
 			square = square.map(({x, y}) => ({x: (x + 1) / 2 * VIEW_SIZE, y: (y + 1) / 2 * VIEW_SIZE, z: 0}));
 			drawPoints(ctx, square, color);
