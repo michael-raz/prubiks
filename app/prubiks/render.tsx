@@ -492,7 +492,7 @@ class Cube3D{
 	}
 }
 
-function RubiksBase(raw?: RubiksCube): [Cube3D, JSX.Element]{
+function RubiksBase(raw?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>): [Cube3D, JSX.Element]{
 	let canvas = useRef<HTMLCanvasElement>(null);
 	let [cube,] = useState(() => new Cube3D(raw));
 	let [root, setRoot] = useState(() => cube.getGroup());
@@ -583,16 +583,16 @@ function RubiksBase(raw?: RubiksCube): [Cube3D, JSX.Element]{
 		};
 	}, []);
 
-	return [cube, <canvas ref={canvas}></canvas>];
+	return [cube, <canvas {...other} ref={canvas}></canvas>];
 }
 
-export function Rubiks3D({cube: raw}: {cube?: RubiksCube}): JSX.Element{
-	const [cube, out] = RubiksBase(raw);
+export function Rubiks3D({cube: raw, other}: {cube?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
+	const [cube, out] = RubiksBase(raw, other);
 	return out;
 }
 
-export function RubiksAnimation({cube: rawCube, turns: rawTurns}: {cube?: RubiksCube, turns?: string}): JSX.Element{
-	const [cube, out] = RubiksBase(rawCube?.clone());
+export function RubiksAnimation({cube: rawCube, turns: rawTurns, other}: {cube?: RubiksCube, turns?: string, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
+	const [cube, out] = RubiksBase(rawCube?.clone(), other);
 	cube.baseTurnSpeedMS = 400;
 
 	const turns: Turn[] = rawTurns !== undefined ? RubiksCube.parseTurns(rawTurns):[];
@@ -632,8 +632,8 @@ export function RubiksAnimation({cube: rawCube, turns: rawTurns}: {cube?: Rubiks
 	return out;
 }
 
-export function RubiksInput({cube: raw}: {cube?: RubiksCube}): JSX.Element{
-	const [cube, out] = RubiksBase(raw?.clone());
+export function RubiksInput({cube: raw, other}: {cube?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
+	const [cube, out] = RubiksBase(raw?.clone(), other);
 	cube.reduceLatency = true;
 
 	useEffect(() => {
@@ -647,7 +647,7 @@ export function RubiksInput({cube: raw}: {cube?: RubiksCube}): JSX.Element{
 	return out;
 }
 
-export function Rubiks2D({cube: raw}: {cube?: RubiksCube}): JSX.Element{
+export function Rubiks2D({cube: raw, other}: {cube?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
 	let canvas = useRef<HTMLCanvasElement>(null);
 	let [cube,] = useState(new Cube2D(raw));
 
@@ -670,5 +670,5 @@ export function Rubiks2D({cube: raw}: {cube?: RubiksCube}): JSX.Element{
 		}
 	}, [canvas]);
 
-	return <canvas ref={canvas}></canvas>;
+	return <canvas {...other} ref={canvas}></canvas>
 }
