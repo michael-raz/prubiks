@@ -1,3 +1,5 @@
+import { BijMap, randint } from "./util";
+
 function applyCyclicTransform(array: any[], mapping: number[]){
 	const lhs = mapping[0];
 	for(let i = 1; i < mapping.length; i++){
@@ -73,18 +75,44 @@ export class RubiksCube{
 		[Move.R, [1, 3, 7, 5]],
 	]);
 
-	centers: number[] = [...Array(6).keys()];
+	private static TURN_FACES = new BijMap([
+		["U", Move.U],
+		["D", Move.D],
+		["F", Move.F],
+		["B", Move.B],
+		["L", Move.L],
+		["R", Move.R],
+		["M", Move.M],
+		["E", Move.E],
+		["S", Move.S],
+		["x", Move.x],
+		["y", Move.y],
+		["z", Move.z],
+		["u", Move.u],
+		["d", Move.d],
+		["f", Move.f],
+		["b", Move.b],
+		["l", Move.l],
+		["r", Move.r],
+	]);
+	private static TURN_DIRS = new BijMap([
+		["", Twist.CW],
+		["2", Twist.DBL],
+		["'", Twist.CCW],
+	]);
 
-	edgePos: number[] = [...Array(12).keys()];
-	edgeOri: number[] = Array(12).fill(0);
+	public centers: number[] = [...Array(6).keys()];
 
-	cornerPos: number[] = [...Array(8).keys()];
-	cornerOri: number[] = Array(8).fill(0);
+	public edgePos: number[] = [...Array(12).keys()];
+	public edgeOri: number[] = Array(12).fill(0);
+
+	public cornerPos: number[] = [...Array(8).keys()];
+	public cornerOri: number[] = Array(8).fill(0);
 
 	constructor(){
 	}
 
-	clone(): RubiksCube{
+	public clone(): RubiksCube{
 		let out = new RubiksCube();
 
 		out.centers = this.centers.slice();
@@ -96,7 +124,17 @@ export class RubiksCube{
 		return out;
 	}
 
-	turn(turn: Turn): RubiksCube{
+	public turn(turn: Turn): RubiksCube;
+	public turn(turn: Turn[]): RubiksCube;
+	public turn(turn: string): RubiksCube;
+	public turn(turn: Turn | Turn[] | string): RubiksCube{
+		if(typeof(turn) == "string"){
+			return this.turn(RubiksCube.parseTurns(turn));
+		}else if(Array.isArray(turn)){
+			turn.forEach(t => this.turn(t));
+			return this;
+		}
+
 		for(let i = 0; i < 1 + turn.twist; i++){
 			if(RubiksCube.TURN_COMPOSITION.has(turn.move)){
 				RubiksCube.TURN_COMPOSITION.get(turn.move)!.forEach(t => this.turn(t));
@@ -136,41 +174,69 @@ export class RubiksCube{
 		return this;
 	}
 
-	static parse(turns: string): Turn[]{
-		const FACES: {[key: string]: Move} = {
-			"U": Move.U,
-			"D": Move.D,
-			"F": Move.F,
-			"B": Move.B,
-			"L": Move.L,
-			"R": Move.R,
-			"M": Move.M,
-			"E": Move.E,
-			"S": Move.S,
-			"x": Move.x,
-			"y": Move.y,
-			"z": Move.z,
-			"u": Move.u,
-			"d": Move.d,
-			"f": Move.f,
-			"b": Move.b,
-			"l": Move.l,
-			"r": Move.r,
-		};
-		const DIRS: {[key: string]: Twist} = {
-			"": Twist.CW,
-			"2": Twist.DBL,
-			"'": Twist.CCW,
-		};
-
-		return turns.trim().replace(/\s+/g, " ").split(" ").map(turn => ({move: FACES[turn.charAt(0)], twist: DIRS[turn.charAt(1)]}));
+	public scramble(count: number): string{
+		let out = RubiksCube.genScramble(count);
+		this.turn(out);
+		return out;
 	}
 
-	parse(turns: string): RubiksCube{
-		for(const turn of RubiksCube.parse(turns)){
-			this.turn(turn);
+	public static genScramble(count: number): string{
+		const TURNS = [
+			Move.U, Move.D,
+			Move.F, Move.B,
+			Move.R, Move.L,
+		];
+		let out: number[] = [];
+
+		for(let i = 0; i < count; i++){
+			let pool: Map<number, number> = new Map([...new Array(6).keys()].map(n => [n, n]));
+
+			if(i > 0){
+				pool.delete(out[i - 1]);
+			}
+			if(i % 2 == 1){
+				pool.delete(i - 1);
+			}
+
+			let values = [...pool.values()];
+			out.push(values[randint(0, values.length)]);
 		}
 
-		return this;
+		return RubiksCube.turnsToString(out.map(t => ({move: TURNS[t], twist: randint(0, 3)})));
+	}
+
+	public static parseTurns(turns: string): Turn[]{
+		return turns.trim().replace(/\s+/g, " ").split(" ").map(turn => {
+			return {
+				move: RubiksCube.TURN_FACES.getLeft(turn.charAt(0)),
+				twist: RubiksCube.TURN_DIRS.getLeft(turn.charAt(1)),
+			};
+		});
+	}
+
+	public static turnsToString(turns: Turn[]): string{
+		let out = turns.map(turn => 
+			RubiksCube.TURN_FACES.getRight(turn.move) +
+			RubiksCube.TURN_DIRS.getRight(turn.twist)
+		);
+
+		return out.join(" ");
+	}
+
+	public static reverseTurns(turns: Turn[]): Turn[];
+	public static reverseTurns(turns: string): string;
+	public static reverseTurns(turns: Turn[] | string): Turn[] | string{
+		if(typeof(turns) === "string"){
+			const tmp = RubiksCube.parseTurns(turns);
+			const out = RubiksCube.reverseTurns(tmp);
+			return RubiksCube.turnsToString(out);
+		}
+
+		const dir = [2, 1, 0];
+
+		let out = turns.slice().reverse();
+		out.forEach(turn => turn.twist = dir[turn.twist]);
+
+		return out;
 	}
 }

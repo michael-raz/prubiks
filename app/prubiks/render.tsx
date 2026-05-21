@@ -574,7 +574,7 @@ function RubiksBase(raw?: RubiksCube): [Cube3D, JSX.Element]{
 			prev = now;
 
 			handle = requestAnimationFrame(update);
-		}
+		};
 		update();
 
 		return () => {
@@ -594,7 +594,7 @@ export function RubiksAnimation({cube: rawCube, turns: rawTurns}: {cube?: Rubiks
 	const [cube, out] = RubiksBase(rawCube?.clone());
 	cube.baseTurnSpeedMS = 400;
 
-	const turns: Turn[] = rawTurns !== undefined ? RubiksCube.parse(rawTurns):[];
+	const turns: Turn[] = rawTurns !== undefined ? RubiksCube.parseTurns(rawTurns):[];
 	const init = cube.raw.clone();
 
 	const kernel = {
@@ -654,7 +654,7 @@ export function Rubiks2D({cube: raw}: {cube?: RubiksCube}): JSX.Element{
 			square = square.map(({x, y}) => ({x: (x + 1) / 2 * VIEW_SIZE, y: (y + 1) / 2 * VIEW_SIZE, z: 0}));
 			drawPoints(ctx, square, color);
 		}
-	}, [canvas])
+	}, [canvas]);
 
 	return <canvas ref={canvas}></canvas>;
 }
