@@ -1,0 +1,15 @@
+.alg-display{
+	background-color: #707070;
+	padding: 10px;
+	margin: 10px;
+	border-radius: 4px;
+}
+.alg-display > p{
+	font-family: monospace;
+	font-size: 16pt;
+
+	background-color: #363636;
+	padding: 4px 10px;
+	margin-top: 10px;
+	border-radius: 4px;
+}
