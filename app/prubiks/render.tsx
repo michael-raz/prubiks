@@ -349,8 +349,6 @@ class Cube3D{
 	}
 }
 
-const VIEW_SIZE = 200;
-const VIEW_SCALE = 4; // lower values -> perspective projection ; higher values -> orthographic projection
 const RUBIKS_KEY_BINDS: Map<string, Turn> = new Map([
 	["KeyJ", {move: Move.U, twist: Twist.CW }],
 	["KeyF", {move: Move.U, twist: Twist.CCW}],
@@ -385,10 +383,13 @@ const RUBIKS_KEY_BINDS: Map<string, Turn> = new Map([
 ]);
 
 
-function RubiksBase(raw?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>): [Cube3D, JSX.Element]{
+function RubiksBase({raw, size, other} : {raw?: RubiksCube, size?: number, other?: React.HTMLProps<HTMLCanvasElement>}): [Cube3D, JSX.Element]{
 	let canvas = useRef<HTMLCanvasElement>(null);
 	let [cube,] = useState(() => new Cube3D(raw));
 	let [root, setRoot] = useState(() => cube.getGroup());
+
+	const VIEW_SIZE = size ?? 200;
+	const VIEW_SCALE = 4; // lower values -> perspective projection ; higher values -> orthographic projection
 
 	const updateRoot = () => {
 		let out = cube.getGroup();
@@ -478,12 +479,12 @@ function RubiksBase(raw?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>
 
 	return [cube, <canvas {...other} ref={canvas}></canvas>];
 }
-export function Rubiks3D({cube: raw, other}: {cube?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
-	const [cube, out] = RubiksBase(raw, other);
+export function Rubiks3D({cube: raw, size, other}: {cube?: RubiksCube, size?: number, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
+	const [cube, out] = RubiksBase({raw, size, other});
 	return out;
 }
-export function RubiksAnimation({cube: rawCube, turns: rawTurns, other}: {cube?: RubiksCube, turns?: string, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
-	const [cube, out] = RubiksBase(rawCube?.clone(), other);
+export function RubiksAnimation({cube: rawCube, turns: rawTurns, size, other}: {cube?: RubiksCube, turns?: string, size?: number, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
+	const [cube, out] = RubiksBase({raw: rawCube?.clone(), size, other});
 	cube.baseTurnSpeedMS = 400;
 
 	const turns: Turn[] = rawTurns !== undefined ? RubiksCube.parseTurns(rawTurns):[];
@@ -522,8 +523,8 @@ export function RubiksAnimation({cube: rawCube, turns: rawTurns, other}: {cube?:
 
 	return out;
 }
-export function RubiksInput({cube: raw, other}: {cube?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
-	const [cube, out] = RubiksBase(raw?.clone(), other);
+export function RubiksInput({cube: raw, size, other}: {cube?: RubiksCube, size?: number, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
+	const [cube, out] = RubiksBase({raw: raw?.clone(), size, other});
 	cube.reduceLatency = true;
 
 	useEffect(() => {
@@ -537,17 +538,19 @@ export function RubiksInput({cube: raw, other}: {cube?: RubiksCube, other?: Reac
 	return out;
 }
 
-export function Rubiks2D({cube: raw, other}: {cube?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
+export function Rubiks2D({cube: raw, size, other}: {cube?: RubiksCube, size?: number, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
 	let canvas = useRef<HTMLCanvasElement>(null);
 	let [cube,] = useState(new Cube2D(raw));
+
+	if(size === undefined) size = 200;
 
 	useEffect(() => {
 		if(!canvas.current) return;
 
 		const points = cube.getPoints();
 
-		canvas.current.width = VIEW_SIZE;
-		canvas.current.height = VIEW_SIZE * (
+		canvas.current.width = size;
+		canvas.current.height = size * (
 			Math.max(...points.map(([, s]) => Math.max(...s.map(p => (p.y + 1) / 2)))) /
 			Math.max(...points.map(([, s]) => Math.max(...s.map(p => (p.x + 1) / 2))))
 		);
@@ -555,7 +558,7 @@ export function Rubiks2D({cube: raw, other}: {cube?: RubiksCube, other?: React.H
 		let ctx = canvas.current?.getContext("2d")!;
 		ctx.clearRect(0, 0, canvas.current.width, canvas.current.height);
 		for(let [color, square] of points){
-			square = square.map(({x, y}) => ({x: (x + 1) / 2 * VIEW_SIZE, y: (y + 1) / 2 * VIEW_SIZE, z: 0}));
+			square = square.map(({x, y}) => ({x: (x + 1) / 2 * size, y: (y + 1) / 2 * size, z: 0}));
 			T.drawPoints(ctx, square, color);
 		}
 	}, [canvas]);
