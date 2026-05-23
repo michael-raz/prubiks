@@ -1,137 +1,8 @@
 import { useEffect, useRef, useState, type JSX } from "react";
 
+import * as T from "./3d";
 import { Move, RubiksCube, Side, type Turn, Twist } from "./cube";
-
-interface Color{
-	r: number,
-	g: number,
-	b: number,
-}
-interface Vec2{
-	x: number;
-	y: number;
-};
-interface Vec3{
-	x: number;
-	y: number;
-	z: number;
-};
-interface Quat{
-	x: number;
-	y: number;
-	z: number;
-	w: number;
-};
-
-function colorToHex(color: Color){
-	return `#${Math.floor(color.r * 255).toString(16).padStart(2, "0")}${Math.floor(color.g * 255).toString(16).padStart(2, "0")}${Math.floor(color.b * 255).toString(16).padStart(2, "0")}`
-}
-
-function vMag(vec: Vec3): number{
-	return Math.sqrt(vec.x * vec.x + vec.y * vec.y + vec.z * vec.z);
-}
-function vecToQuat(vec: Vec3): Quat{
-	return {
-		x: vec.x,
-		y: vec.y,
-		z: vec.z,
-		w: 0,
-	};
-}
-
-function qMag(q: Quat): number{
-	return Math.sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-}
-function qInv(q: Quat): Quat{
-	const m = 1 / (q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-	const out: Quat = {
-		x: -q.x * m,
-		y: -q.y * m,
-		z: -q.z * m,
-		w:  q.w * m,
-	};
-	return out;
-}
-function qMul(a: Quat, b: Quat): Quat{
-	return {
-		x:  a.x * b.w + a.y * b.z - a.z * b.y + a.w * b.x,
-		y: -a.x * b.z + a.y * b.w + a.z * b.x + a.w * b.y,
-		z:  a.x * b.y - a.y * b.x + a.z * b.w + a.w * b.z,
-		w: -a.x * b.x - a.y * b.y - a.z * b.z + a.w * b.w,
-	};
-}
-function qFromAxisRotation(axis: Vec3, rotation: number): Quat{
-	const mag = vMag(axis);
-
-	const C = Math.cos(rotation / 2);
-	const S = Math.sin(rotation / 2);
-	return {
-		x: S * axis.x / mag,
-		y: S * axis.y / mag,
-		z: S * axis.z / mag,
-		w: C,
-	};
-}
-
-
-function shift<T>(arr: T[], count: number): T[]{
-	if(arr.length == 0) return [];
-
-	let out = arr.slice();
-	for(let i = 0; i < count; i++){
-		out.unshift(out.pop()!);
-	}
-	return out;
-}
-function applyRotation(point: Quat, q: Quat): Quat{
-	return qMul(qMul(q, point), qInv(q));
-}
-
-class Group{
-	points: [string, Vec3[]][] = [];
-	children: Group[] = [];
-
-	position: Vec3 = {x: 0, y: 0, z: 0};
-	scale: number = 1.0;
-	rotation: Quat = {x: 0, y: 0, z: 0, w: 1};
-
-	public getPoints(): [string, Vec3[]][]{
-		let out: [string, Vec3[]][] = [...this.points.map<[string, Vec3[]]>(p => [p[0], p[1].slice()])];
-
-		for(const child of this.children){
-			out.push(...child.getPoints());
-		}
-
-		for(let i = 0; i < out.length; i++){
-			const [color, points] = out[i];
-			for(let j = 0; j < points.length; j++){
-				let tmp = applyRotation(vecToQuat(out[i][1][j]), this.rotation);
-
-				tmp.x = tmp.x * this.scale + this.position.x;
-				tmp.y = tmp.y * this.scale + this.position.y;
-				tmp.z = tmp.z * this.scale + this.position.z;
-
-				out[i][1][j] = tmp;
-			}
-		}
-
-		return out;
-	}
-}
-
-function drawPoints(ctx: CanvasRenderingContext2D, points: Vec2[], color: string){
-	ctx.fillStyle = color;
-
-	ctx.beginPath();
-	ctx.moveTo(points[0].x, points[0].y);
-	for(const p of points.slice(1)){
-		ctx.lineTo(p.x, p.y);
-	}
-
-	ctx.fill();
-	ctx.lineTo(points[0].x, points[0].y);
-	ctx.stroke();
-}
+import { type Color, colorToHex } from "./util";
 
 interface Animation{
 	elapsed: number;
@@ -140,6 +11,7 @@ interface Animation{
 	start: () => boolean;
 	end: () => boolean;
 }
+
 
 const COLORS = {
 	BLUE: {r: 0, g: 0, b: 1},
@@ -197,45 +69,284 @@ enum Cubie{
 	Corner,
 }
 const CUBIES: [Cubie, number][] = [
+	// top layer
 	[Cubie.Corner, 2], [Cubie.Edge,   1], [Cubie.Corner, 3],
 	[Cubie.Edge,   2], [Cubie.Center, 0], [Cubie.Edge,   3],
 	[Cubie.Corner, 0], [Cubie.Edge,   0], [Cubie.Corner, 1],
 
+	// middle layer
 	[Cubie.Edge,  10], [Cubie.Center, 3], [Cubie.Edge,  11],
 	[Cubie.Center, 4],                    [Cubie.Center, 5],
 	[Cubie.Edge,   8], [Cubie.Center, 2], [Cubie.Edge,   9],
 
+	// bottom layer
 	[Cubie.Corner, 6], [Cubie.Edge,   5], [Cubie.Corner, 7],
 	[Cubie.Edge,   6], [Cubie.Center, 1], [Cubie.Edge,   7],
 	[Cubie.Corner, 4], [Cubie.Edge,   4], [Cubie.Corner, 5],
 ];
 
-function getPieceSides(idx: number): Side[]{
-	const [cType, cidx] = CUBIES[idx];
-	return [CENTERS, EDGES, CORNERS][cType][cidx];
+function cubieMapping(cube: RubiksCube): Map<Side, Side>[]{
+	return CUBIES.map((_, idx) => {
+		const [cType, cidx] = CUBIES[idx];
+		const S = [CENTERS, EDGES, CORNERS][cType][cidx];
+
+		let C: Side[];
+		switch(cType){
+			case Cubie.Center:{
+				C = CENTERS[cube.centers[cidx]];
+
+				break;
+			}
+			case Cubie.Edge:{
+				C = shift(EDGES[cube.edgePos[cidx]], cube.edgeOri[cidx]);
+
+				break;
+			}
+			case Cubie.Corner:{
+				let s = cube.cornerOri[cidx];
+				if(Math.floor(CORNERS[cidx][1] / 2) != 1) s = [0, 2, 1][s];
+
+				C = shift(CORNERS[cube.cornerPos[cidx]], s);
+
+				break;
+			}
+		}
+
+		return new Map(S.map((s, i) => [s, C[i]]));
+	});
 }
-function getPieceColors(cube: RubiksCube, idx: number): string[]{
-	const [cType, cidx] = CUBIES[idx];
-	switch(cType){
-		case Cubie.Center:{
-			return CENTERS[cube.centers[cidx]].map(s => SIDE_COLORS[s]);
-		}
-		case Cubie.Edge:{
-			return shift(EDGES[cube.edgePos[cidx]], cube.edgeOri[cidx]).map(s => SIDE_COLORS[s]);
-		}
-		case Cubie.Corner:{
-			let s = cube.cornerOri[cidx];
-			if(Math.floor(CORNERS[cidx][1] / 2) != 1) s = [0, 2, 1][s];
+function shift<T>(arr: T[], count: number): T[]{
+	if(arr.length == 0) return [];
 
-			let out = shift(CORNERS[cube.cornerPos[cidx]], s);
+	let out = arr.slice();
+	for(let i = 0; i < count; i++){
+		out.unshift(out.pop()!);
+	}
+	return out;
+}
 
-			return out.map(s => SIDE_COLORS[s]);
+
+
+const SQUARE = [
+	{x: -1, y: -1, z: 0}, {x:  1, y: -1, z: 0},
+	{x:  1, y:  1, z: 0}, {x: -1, y:  1, z: 0},
+];
+
+class Cube2D{
+	raw: RubiksCube;
+
+	private shapes: [string, T.Vec2[]][] = [];
+
+	private static FACES: {[key in Side]: number[]} = {
+		[Side.UP]:    [ 0,  1,  2,  3,  4,  5,  6,  7,  8],
+		[Side.DOWN]:  [23, 24, 25, 20, 21, 22, 17, 18, 19],
+		[Side.FRONT]: [ 6,  7,  8, 14, 15, 16, 23, 24, 25],
+		[Side.BACK]:  [ 2,  1,  0, 11, 10,  9, 19, 18, 17],
+		[Side.LEFT]:  [ 0,  3,  6,  9, 12, 14, 17, 20, 23],
+		[Side.RIGHT]: [ 8,  5,  2, 16, 13, 11, 25, 22, 19],
+	};
+
+	constructor(cube?: RubiksCube){
+		if(cube === undefined){
+			cube = new RubiksCube();
+		}
+		this.raw = cube;
+
+		const square: T.Vec2[] = SQUARE.map(({x, y}) => ({x: (x + 1) / 2, y: (y + 1) / 2}));
+
+		const faceDist = 0.2;
+		const cubieDist = 0.05;
+
+		const faceInfo: {[key in Side]: T.Vec3} = {
+			[Side.UP]:    {x: 1, y: 0, z: 0},
+			[Side.DOWN]:  {x: 1, y: 2, z: 0},
+			[Side.FRONT]: {x: 1, y: 1, z: 0},
+			[Side.BACK]:  {x: 3, y: 1, z: 0},
+			[Side.LEFT]:  {x: 0, y: 1, z: 0},
+			[Side.RIGHT]: {x: 2, y: 1, z: 0},
+		};
+
+		for(let face: Side = 0; face < 6; face++){
+			let f: T.Vec2 = {
+				x: faceInfo[face].x * (3 + faceDist + cubieDist * 3),
+				y: faceInfo[face].y * (3 + faceDist + cubieDist * 3),
+			};
+
+			for(let i = 0; i < 9; i++){
+				let x = i % 3;
+				let y = Math.floor(i / 3);
+
+				this.shapes.push([
+					"",
+					square.map<T.Vec2>(s => {
+						return {
+							x: s.x + f.x + x * (1 + cubieDist),
+							y: s.y + f.y + y * (1 + cubieDist),
+						};
+					}),
+				]);
+			}
+		}
+
+		const margin = 0.25;
+		const scale = 1 / Math.max(...this.shapes.map(([, s]) => s.map(p => p.x + margin * 2)).flat()) * 2;
+		const pos = {x: -1, y: -1, z: 0};
+
+		for(let shape of this.shapes){
+			for(let point of shape[1]){
+				point.x = (point.x + margin) * scale + pos.x;
+				point.y = (point.y + margin) * scale + pos.y;
+			}
+		}
+
+		this.update();
+	}
+
+	public update(): void{
+		const m = cubieMapping(this.raw);
+		for(let face: Side = 0; face < 6; face++){
+			for(let i = 0; i < 9; i++){
+				this.shapes[face * 9 + i][0] = SIDE_COLORS[m[Cube2D.FACES[face][i]].get(face)!];
+			}
 		}
 	}
+
+	public getPoints(): [string, T.Vec2[]][]{
+		this.update();
+		return this.shapes;
+	}
 }
-function getPiece(cube: RubiksCube, idx: number, side: Side): string{
-	const s = getPieceSides(idx);
-	return getPieceColors(cube, idx)[s.indexOf(side)];
+
+class Cube3D{
+	public raw: RubiksCube;
+
+	public baseTurnSpeedMS: number = 100;
+	public reduceLatency: boolean = false;
+	public aqueue: Animation[] = [];
+
+	private root: T.Obj3 = new T.Obj3();
+	private children: [number, Side, T.Obj3][] = [];
+
+	private static MOVE_ROTATION_INCICES: Map<Move, [T.Vec3, number[]]> = new Map([
+		[Move.U, [{x:  0, y:  1, z:  0}, [ 0,  1,  2,  3,  4,  5,  6,  7,  8].reverse()]],
+		[Move.D, [{x:  0, y: -1, z:  0}, [17, 18, 19, 20, 21, 22, 23, 24, 25].reverse()]],
+		[Move.F, [{x:  0, y:  0, z:  1}, [ 6,  7,  8, 14, 15, 16, 23, 24, 25].reverse()]],
+		[Move.B, [{x:  0, y:  0, z: -1}, [ 0,  1,  2,  9, 10, 11, 17, 18, 19].reverse()]],
+		[Move.L, [{x:  1, y:  0, z:  0}, [ 0,  3,  6,  9, 12, 14, 17, 20, 23].reverse()]],
+		[Move.R, [{x: -1, y:  0, z:  0}, [ 2,  5,  8, 11, 13, 16, 19, 22, 25].reverse()]],
+
+		[Move.M, [{x:  1, y:  0, z:  0}, [ 1,  4,  7, 10, 15, 18, 21, 24].reverse()]],
+		[Move.E, [{x:  0, y:  1, z:  0}, [ 9, 10, 11, 12, 13, 14, 15, 16].reverse()]],
+		[Move.S, [{x:  0, y:  0, z:  1}, [ 3,  4,  5, 12, 13, 20, 21, 22].reverse()]],
+
+		[Move.u, [{x:  0, y:  1, z:  0}, [ 0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16].reverse()]],
+		[Move.d, [{x:  0, y: -1, z:  0}, [ 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25].reverse()]],
+		[Move.f, [{x:  0, y:  0, z:  1}, [ 3,  4,  5,  6,  7,  8, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24, 25].reverse()]],
+		[Move.b, [{x:  0, y:  0, z: -1}, [ 0,  1,  2,  3,  4,  5,  9, 10, 11, 12, 13, 17, 18, 19, 20, 21, 22].reverse()]],
+		[Move.l, [{x:  1, y:  0, z:  0}, [ 0,  1,  3,  4,  6,  7,  9, 10, 12, 14, 15, 17, 18, 20, 21, 23, 24].reverse()]],
+		[Move.r, [{x: -1, y:  0, z:  0}, [ 1,  2,  4,  5,  7,  8, 10, 11, 13, 15, 16, 18, 19, 21, 22, 24, 25].reverse()]],
+
+		[Move.x, [{x: -1, y:  0, z:  0}, [...new Array(26).keys()].reverse()]],
+		[Move.y, [{x:  0, y:  1, z:  0}, [...new Array(26).keys()].reverse()]],
+		[Move.z, [{x:  0, y:  0, z:  1}, [...new Array(26).keys()].reverse()]],
+	]);
+
+	constructor(cube?: RubiksCube){
+		if(cube == undefined){
+			cube = new RubiksCube();
+		}
+		this.raw = cube;
+
+		const scale = 0.85;
+		const square = SQUARE.map(({x, y, z}) => ({x: x * scale, y: y * scale, z: z * scale}));
+
+		const sideInfo: {[key in Side]: [T.Vec3, T.Vec3]} = {
+			[Side.UP]:    [{x:  0, y: -1, z:  0}, {x: 1, y: 0, z: 0}],
+			[Side.DOWN]:  [{x:  0, y:  1, z:  0}, {x: 1, y: 0, z: 0}],
+			[Side.FRONT]: [{x:  0, y:  0, z: -1}, {x: 0, y: 0, z: 1}],
+			[Side.BACK]:  [{x:  0, y:  0, z:  1}, {x: 0, y: 0, z: 1}],
+			[Side.LEFT]:  [{x: -1, y:  0, z:  0}, {x: 0, y: 1, z: 0}],
+			[Side.RIGHT]: [{x:  1, y:  0, z:  0}, {x: 0, y: 1, z: 0}],
+		};
+
+		let pos: T.Vec3 = {x: 0, y: 0, z: 0};
+		let i = 0;
+		const m = cubieMapping(this.raw);
+		for(let y = 0; y < 3; y++){
+			for(let z = 0; z < 3; z++){
+				for(let x = 0; x < 3; x++){
+					if(x == 1 && y == 1 && z == 1) continue;
+
+					let cubie = new T.Obj3();
+					cubie.position = {
+						x:  (x - 1) * 2 / 3,
+						y:  (y - 1) * 2 / 3,
+						z: -(z - 1) * 2 / 3,
+					};
+					cubie.scale = 1 / 3;
+
+					for(const [side, color] of m[i].entries()){
+						const [pos, axis] = sideInfo[side];
+
+						let face = new T.Obj3();
+						face.points = [[SIDE_COLORS[color], square]];
+						face.position = pos;
+						face.rotation = T.qFromAxisRotation(axis, -Math.PI / 2);
+
+						this.children.push([i, side, face]);
+						cubie.children.push(face);
+					}
+
+					this.root.children.push(cubie);
+					i++;
+				}
+			}
+		}
+	}
+
+	public update(): void{
+		const m = cubieMapping(this.raw);
+		this.children.forEach(([i, side, obj]) => {
+			obj.points[0][0] = SIDE_COLORS[m[i].get(side)!];
+		});
+	}
+	public rotate(turn: Turn){
+		const [axis, indices] = Cube3D.MOVE_ROTATION_INCICES.get(turn.move)!;
+
+		let rotateGroup: T.Obj3 | undefined;
+		this.aqueue.push({
+			elapsed: 0,
+			duration: this.baseTurnSpeedMS / (this.reduceLatency ? (this.aqueue.length + 2) / 2:1),
+			update: function(){
+				const amount = Math.PI / 2 * [1, 2, -1][turn.twist] * (this.elapsed / this.duration);
+				rotateGroup!.rotation = T.qFromAxisRotation(axis, amount);
+				return true;
+			},
+			start: () => {
+				rotateGroup = new T.Obj3();
+				for(const i of indices){
+					rotateGroup.children.push(...this.root.children.splice(i, 1));
+				}
+				this.root.children.push(rotateGroup);
+				return false;
+			},
+			end: () => {
+				this.root.children.pop();
+				for(let i = indices.length - 1; i > -1; i--){
+					this.root.children.splice(indices[i], 0, rotateGroup!.children.pop()!);
+				}
+
+				this.raw.turn(turn);
+				this.update();
+				return true;
+			},
+		});
+	};
+
+	public getGroup(): T.Obj3{
+		this.update();
+		return this.root;
+	}
 }
 
 const VIEW_SIZE = 200;
@@ -273,224 +384,6 @@ const RUBIKS_KEY_BINDS: Map<string, Turn> = new Map([
 	["KeyN",      {move: Move.x, twist: Twist.CCW}],
 ]);
 
-class Cube2D{
-	raw: RubiksCube;
-
-	private shapes: [string, Vec2[]][] = [];
-
-	private static FACES: {[key in Side]: number[]} = {
-		[Side.UP]:    [ 0,  1,  2,  3,  4,  5,  6,  7,  8],
-		[Side.DOWN]:  [23, 24, 25, 20, 21, 22, 17, 18, 19],
-		[Side.FRONT]: [ 6,  7,  8, 14, 15, 16, 23, 24, 25],
-		[Side.BACK]:  [ 2,  1,  0, 11, 10,  9, 19, 18, 17],
-		[Side.LEFT]:  [ 0,  3,  6,  9, 12, 14, 17, 20, 23],
-		[Side.RIGHT]: [ 8,  5,  2, 16, 13, 11, 25, 22, 19],
-	};
-
-	constructor(cube?: RubiksCube){
-		if(cube === undefined){
-			cube = new RubiksCube();
-		}
-		this.raw = cube;
-
-		const SQUARE: Vec2[] = [
-			{x: 0, y: 0}, {x: 1, y: 0},
-			{x: 1, y: 1}, {x: 0, y: 1},
-		];
-
-		const faceDist = 0.2;
-		const cubieDist = 0.05;
-
-		const faceInfo: {[key in Side]: Vec3} = {
-			[Side.UP]:    {x: 1, y: 0, z: 0},
-			[Side.DOWN]:  {x: 1, y: 2, z: 0},
-			[Side.FRONT]: {x: 1, y: 1, z: 0},
-			[Side.BACK]:  {x: 3, y: 1, z: 0},
-			[Side.LEFT]:  {x: 0, y: 1, z: 0},
-			[Side.RIGHT]: {x: 2, y: 1, z: 0},
-		};
-
-		for(let face: Side = 0; face < 6; face++){
-			let f: Vec2 = {
-				x: faceInfo[face].x * (3 + faceDist + cubieDist * 3),
-				y: faceInfo[face].y * (3 + faceDist + cubieDist * 3),
-			};
-
-			for(let i = 0; i < 9; i++){
-				let x = i % 3;
-				let y = Math.floor(i / 3);
-
-				this.shapes.push([
-					getPiece(this.raw, Cube2D.FACES[face][i], face),
-					SQUARE.map<Vec2>(s => {
-						return {
-							x: s.x + f.x + x * (1 + cubieDist),
-							y: s.y + f.y + y * (1 + cubieDist),
-						};
-					}),
-				]);
-			}
-		}
-
-		const margin = 0.25;
-		const scale = 1 / Math.max(...this.shapes.map(([, s]) => s.map(p => p.x + margin * 2)).flat()) * 2;
-		const pos = {x: -1, y: -1, z: 0};
-
-		for(let shape of this.shapes){
-			for(let point of shape[1]){
-				point.x = (point.x + margin) * scale + pos.x;
-				point.y = (point.y + margin) * scale + pos.y;
-			}
-		}
-	}
-
-	public update(): void{
-		for(let face: Side = 0; face < 6; face++){
-			for(let i = 0; i < 9; i++){
-				this.shapes[face * 9 + i][0] = getPiece(this.raw, Cube2D.FACES[face][i], face);
-			}
-		}
-	}
-
-	public getPoints(): [string, Vec2[]][]{
-		this.update();
-		return this.shapes;
-	}
-}
-
-class Cube3D{
-	public raw: RubiksCube;
-
-	public baseTurnSpeedMS: number = 100;
-	public reduceLatency: boolean = false;
-	public aqueue: Animation[] = [];
-
-	private root: Group = new Group();
-
-	private static MOVE_ROTATION_INCICES: Map<Move, [Vec3, number[]]> = new Map([
-		[Move.U, [{x:  0, y:  1, z:  0}, [ 0,  1,  2,  3,  4,  5,  6,  7,  8].reverse()]],
-		[Move.D, [{x:  0, y: -1, z:  0}, [17, 18, 19, 20, 21, 22, 23, 24, 25].reverse()]],
-		[Move.F, [{x:  0, y:  0, z:  1}, [ 6,  7,  8, 14, 15, 16, 23, 24, 25].reverse()]],
-		[Move.B, [{x:  0, y:  0, z: -1}, [ 0,  1,  2,  9, 10, 11, 17, 18, 19].reverse()]],
-		[Move.L, [{x:  1, y:  0, z:  0}, [ 0,  3,  6,  9, 12, 14, 17, 20, 23].reverse()]],
-		[Move.R, [{x: -1, y:  0, z:  0}, [ 2,  5,  8, 11, 13, 16, 19, 22, 25].reverse()]],
-
-		[Move.M, [{x:  1, y:  0, z:  0}, [ 1,  4,  7, 10, 15, 18, 21, 24].reverse()]],
-		[Move.E, [{x:  0, y:  1, z:  0}, [ 9, 10, 11, 12, 13, 14, 15, 16].reverse()]],
-		[Move.S, [{x:  0, y:  0, z:  1}, [ 3,  4,  5, 12, 13, 20, 21, 22].reverse()]],
-
-		[Move.u, [{x:  0, y:  1, z:  0}, [ 0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16].reverse()]],
-		[Move.d, [{x:  0, y: -1, z:  0}, [ 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25].reverse()]],
-		[Move.f, [{x:  0, y:  0, z:  1}, [ 3,  4,  5,  6,  7,  8, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24, 25].reverse()]],
-		[Move.b, [{x:  0, y:  0, z: -1}, [ 0,  1,  2,  3,  4,  5,  9, 10, 11, 12, 13, 17, 18, 19, 20, 21, 22].reverse()]],
-		[Move.l, [{x:  1, y:  0, z:  0}, [ 0,  1,  3,  4,  6,  7,  9, 10, 12, 14, 15, 17, 18, 20, 21, 23, 24].reverse()]],
-		[Move.r, [{x: -1, y:  0, z:  0}, [ 1,  2,  4,  5,  7,  8, 10, 11, 13, 15, 16, 18, 19, 21, 22, 24, 25].reverse()]],
-
-		[Move.x, [{x: -1, y:  0, z:  0}, [...new Array(26).keys()].reverse()]],
-		[Move.y, [{x:  0, y:  1, z:  0}, [...new Array(26).keys()].reverse()]],
-		[Move.z, [{x:  0, y:  0, z:  1}, [...new Array(26).keys()].reverse()]],
-	]);
-
-	constructor(cube?: RubiksCube){
-		if(cube == undefined){
-			cube = new RubiksCube();
-		}
-		this.raw = cube;
-
-		const SCALE = 0.85;
-		const SQUARE = [
-			{x: -1, y: -1, z: 0}, {x:  1, y: -1, z: 0},
-			{x:  1, y:  1, z: 0}, {x: -1, y:  1, z: 0},
-		].map(({x, y, z}) => ({x: x * SCALE, y: y * SCALE, z: z * SCALE}));
-
-		const sideInfo: {[key in Side]: [Vec3, Vec3]} = {
-			[Side.UP]:    [{x:  0, y: -1, z:  0}, {x: 1, y: 0, z: 0}],
-			[Side.DOWN]:  [{x:  0, y:  1, z:  0}, {x: 1, y: 0, z: 0}],
-			[Side.FRONT]: [{x:  0, y:  0, z: -1}, {x: 0, y: 0, z: 1}],
-			[Side.BACK]:  [{x:  0, y:  0, z:  1}, {x: 0, y: 0, z: 1}],
-			[Side.LEFT]:  [{x: -1, y:  0, z:  0}, {x: 0, y: 1, z: 0}],
-			[Side.RIGHT]: [{x:  1, y:  0, z:  0}, {x: 0, y: 1, z: 0}],
-		};
-
-		let pos: Vec3 = {x: 0, y: 0, z: 0};
-		let i = 0;
-		for(let y = 0; y < 3; y++){
-			for(let z = 0; z < 3; z++){
-				for(let x = 0; x < 3; x++){
-					if(x == 1 && y == 1 && z == 1) continue;
-
-					let cubie = new Group();
-					cubie.position = {
-						x:  (x - 1) * 2 / 3,
-						y:  (y - 1) * 2 / 3,
-						z: -(z - 1) * 2 / 3,
-					};
-					cubie.scale = 1 / 3;
-
-					cubie.children.push(...getPieceSides(i).map(side => {
-						const color = getPiece(this.raw, i, side);
-						const [pos, axis] = sideInfo[side];
-
-						let tmp = new Group();
-						tmp.points = [[color, SQUARE]];
-						tmp.position = pos;
-						tmp.rotation = qFromAxisRotation(axis, -Math.PI / 2);
-
-						return tmp;
-					}));
-					this.root.children.push(cubie);
-
-					i++;
-				}
-			}
-		}
-	}
-
-	public update(): void{
-		for(let i = 0; i < this.root.children.length; i++){
-			getPieceColors(this.raw, i).forEach((c, j) => {
-				this.root.children[i].children[j].points[0][0] = c;
-			});
-		}
-	}
-	public rotate(turn: Turn){
-		const [axis, indices] = Cube3D.MOVE_ROTATION_INCICES.get(turn.move)!;
-
-		let rotateGroup: Group | undefined;
-		this.aqueue.push({
-			elapsed: 0,
-			duration: this.baseTurnSpeedMS / (this.reduceLatency ? (this.aqueue.length + 2) / 2:1),
-			update: function(){
-				const amount = Math.PI / 2 * [1, 2, -1][turn.twist] * (this.elapsed / this.duration);
-				rotateGroup!.rotation = qFromAxisRotation(axis, amount);
-				return true;
-			},
-			start: () => {
-				rotateGroup = new Group();
-				for(const i of indices){
-					rotateGroup.children.push(...this.root.children.splice(i, 1));
-				}
-				this.root.children.push(rotateGroup);
-				return false;
-			},
-			end: () => {
-				this.root.children.pop();
-				for(let i = indices.length - 1; i > -1; i--){
-					this.root.children.splice(indices[i], 0, rotateGroup!.children.pop()!);
-				}
-
-				this.raw.turn(turn);
-				this.update();
-				return true;
-			},
-		});
-	};
-
-	public getGroup(): Group{
-		this.update();
-		return this.root;
-	}
-}
 
 function RubiksBase(raw?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>): [Cube3D, JSX.Element]{
 	let canvas = useRef<HTMLCanvasElement>(null);
@@ -500,9 +393,9 @@ function RubiksBase(raw?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>
 	const updateRoot = () => {
 		let out = cube.getGroup();
 
-		let tmp = new Group();
+		let tmp = new T.Obj3();
 		tmp.children.push(out);
-		tmp.rotation = qFromAxisRotation({x: 1, y: 0, z: 0}, Math.PI / 4);
+		tmp.rotation = T.qFromAxisRotation({x: 1, y: 0, z: 0}, Math.PI / 4);
 		out = tmp;
 
 		let zratio = 2;
@@ -540,7 +433,7 @@ function RubiksBase(raw?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>
 			square = square.map(({x, y, z}) => ({x: x * VIEW_SCALE, y: y * VIEW_SCALE, z: z}));
 			square = square.map(({x, y, z}) => ({x: (x + 1) * VIEW_SIZE / 2, y: (y + 1) * VIEW_SIZE / 2, z: 0}));
 
-			drawPoints(ctx, square, color);
+			T.drawPoints(ctx, square, color);
 		}
 	};
 
@@ -585,12 +478,10 @@ function RubiksBase(raw?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>
 
 	return [cube, <canvas {...other} ref={canvas}></canvas>];
 }
-
 export function Rubiks3D({cube: raw, other}: {cube?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
 	const [cube, out] = RubiksBase(raw, other);
 	return out;
 }
-
 export function RubiksAnimation({cube: rawCube, turns: rawTurns, other}: {cube?: RubiksCube, turns?: string, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
 	const [cube, out] = RubiksBase(rawCube?.clone(), other);
 	cube.baseTurnSpeedMS = 400;
@@ -631,7 +522,6 @@ export function RubiksAnimation({cube: rawCube, turns: rawTurns, other}: {cube?:
 
 	return out;
 }
-
 export function RubiksInput({cube: raw, other}: {cube?: RubiksCube, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
 	const [cube, out] = RubiksBase(raw?.clone(), other);
 	cube.reduceLatency = true;
@@ -666,7 +556,7 @@ export function Rubiks2D({cube: raw, other}: {cube?: RubiksCube, other?: React.H
 		ctx.clearRect(0, 0, canvas.current.width, canvas.current.height);
 		for(let [color, square] of points){
 			square = square.map(({x, y}) => ({x: (x + 1) / 2 * VIEW_SIZE, y: (y + 1) / 2 * VIEW_SIZE, z: 0}));
-			drawPoints(ctx, square, color);
+			T.drawPoints(ctx, square, color);
 		}
 	}, [canvas]);
 

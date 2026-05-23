@@ -5,7 +5,7 @@ import { Rubiks2D, Rubiks3D, RubiksAnimation, RubiksInput } from "./render";
 import { RubiksCube } from "./cube";
 
 function AlgDisplay({turns}: {turns: string}){
-	let init = new RubiksCube().turn("z2").turn(turns);
+	let init = new RubiksCube().turn("z2").turn(RubiksCube.reverseTurns(turns));
 
 	let [show, setShow] = useState(false);
 	let [x, setX] = useState(0);

@@ -1,3 +1,16 @@
+export interface Color{
+	r: number,
+	g: number,
+	b: number,
+}
+
+export function colorToHex(color: Color): string{
+	return "#" +
+		Math.floor(color.r * 255).toString(16).padStart(2, "0") +
+		Math.floor(color.g * 255).toString(16).padStart(2, "0") +
+		Math.floor(color.b * 255).toString(16).padStart(2, "0");
+}
+
 // min <= randInt(min, max) < max
 export function randint(min: number, max: number): number{
 	return Math.floor(Math.random() * (max - min)) + min;
