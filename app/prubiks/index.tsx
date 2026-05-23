@@ -15,8 +15,8 @@ function AlgDisplay({turns}: {turns: string}){
 		onMouseEnter: () => setShow(true),
 		onMouseLeave: () => setShow(false),
 		onMouseMove: ev => {
-			setX(ev.clientX);
-			setY(ev.clientY);
+			setX(ev.pageX);
+			setY(ev.pageY);
 		},
 	}
 
@@ -24,9 +24,14 @@ function AlgDisplay({turns}: {turns: string}){
 		<div className="alg-display">
 			<Rubiks2D cube={init} other={{...hoverProps}}/>
 			<p>{turns}</p>
-			{show && <RubiksAnimation other={{
-				style: {position: "absolute", left: `${x}px`, top: `${y}px`, pointerEvents: "none"},
-			}} cube={init} turns={turns}/>}
+			{show && <div style={
+					{
+						position: "absolute", left: `${x - 4}px`, top: `${y - 6}px`, pointerEvents: "none",
+					}
+				}>
+				<RubiksAnimation size={200} cube={init} turns={turns}/>
+				<p>{turns}</p>
+			</div>}
 		</div>
 	);
 }
