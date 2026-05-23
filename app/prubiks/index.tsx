@@ -2,7 +2,19 @@ import { useState } from "react";
 
 import "./index.css";
 import { Rubiks2D, Rubiks3D, RubiksAnimation, RubiksInput } from "./render";
-import { RubiksCube } from "./cube";
+import { RubiksCube, Move, type Turn, Twist } from "./cube";
+import { shuffle } from "./util";
+
+export function VirtCube({}){
+	return (
+		<div style={{
+				display: "flex",
+				justifyContent: "space-around",
+			}}>
+			<RubiksInput size={800}/>
+		</div>
+	);
+}
 
 function AlgDisplay({turns}: {turns: string}){
 	let init = new RubiksCube().turn("z2").turn(RubiksCube.reverseTurns(turns));
@@ -22,13 +34,13 @@ function AlgDisplay({turns}: {turns: string}){
 
 	return (
 		<div className="alg-display">
-			<Rubiks2D cube={init} other={{...hoverProps}}/>
+			<Rubiks2D size={200} cube={init} other={{...hoverProps}}/>
 			<p>{turns}</p>
-			{show && <div style={
-					{
-						position: "absolute", left: `${x - 4}px`, top: `${y - 6}px`, pointerEvents: "none",
-					}
-				}>
+			{show && <div
+				style={{
+					position: "absolute", left: `${x - 4}px`, top: `${y - 6}px`, pointerEvents: "none",
+				}}>
+
 				<RubiksAnimation size={200} cube={init} turns={turns}/>
 				<p>{turns}</p>
 			</div>}
