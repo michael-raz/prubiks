@@ -7,12 +7,36 @@ import { shuffle } from "./util";
 import { OLL, PLL } from "./algs";
 
 export function VirtCube({}){
+	let [turns, setTurns] = useState("");
+
+	useEffect(() => {
+		const listener = (ev: KeyboardEvent) => {
+			if(ev.code === "Space"){
+				turns = "";
+				setTurns(turns);
+			}
+		};
+		document.addEventListener("keydown", listener);
+
+		return () => document.removeEventListener("keydown", listener);
+	}, []);
+
 	return (
-		<div style={{
-				display: "flex",
-				justifyContent: "space-around",
-			}}>
-			<RubiksInput size={800}/>
+		<div>
+			<div style={{
+					display: "flex",
+					justifyContent: "space-around",
+				}}>
+				<RubiksInput size={800}/>
+			</div>
+			<div style={{
+					color: "black",
+					fontSize: "20pt",
+					display: "flex",
+					justifyContent: "space-around",
+				}}>
+				{turns}
+			</div>
 		</div>
 	);
 }
