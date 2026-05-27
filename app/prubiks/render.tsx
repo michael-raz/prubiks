@@ -20,7 +20,7 @@ const COLORS = {
 	RED: {r: 1, g: 0, b: 0},
 	WHITE: {r: 1, g: 1, b: 1},
 	YELLOW: {r: 1, g: 1, b: 0},
-}
+};
 const SIDE_COLORS: {[key in Side]: string} = {
 	[Side.UP]:    colorToHex(COLORS.WHITE),
 	[Side.DOWN]:  colorToHex(COLORS.YELLOW),
@@ -564,4 +564,136 @@ export function Rubiks2D({cube: raw, size, other}: {cube?: RubiksCube, size?: nu
 	}, [canvas]);
 
 	return <canvas {...other} ref={canvas}></canvas>
+}
+export function Rubiks2DOLL({cube: raw, size: rawSize, other}: {cube?: RubiksCube, size?: number, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
+	const size = rawSize ?? 200;
+	const canvas = useRef<HTMLCanvasElement>(null);
+
+	useEffect(() => {
+		if(canvas.current === undefined) return;
+
+		canvas.current!.width = size;
+		canvas.current!.height = size;
+
+		const M = cubieMapping(raw ?? new RubiksCube()).slice(0, 9);
+
+		const TOP = new Array(9).fill(0).map((_, i) => i);
+
+		const VALUES: [[number, number], Side][] = [
+			                     [[1, 0], Side.BACK],  [[2, 0], Side.BACK ], [[3, 0], Side.BACK ],
+			[[0, 1], Side.LEFT], [[1, 1], Side.UP  ],  [[2, 1], Side.UP   ], [[3, 1], Side.UP   ], [[4, 1], Side.RIGHT],
+			[[0, 2], Side.LEFT], [[1, 2], Side.UP  ],  [[2, 2], Side.UP   ], [[3, 2], Side.UP   ], [[4, 2], Side.RIGHT],
+			[[0, 3], Side.LEFT], [[1, 3], Side.UP  ],  [[2, 3], Side.UP   ], [[3, 3], Side.UP   ], [[4, 3], Side.RIGHT],
+			                     [[1, 4], Side.FRONT], [[2, 4], Side.FRONT], [[3, 4], Side.FRONT],
+		];
+
+		const square: T.Vec2[] = SQUARE.map(({x, y}) => ({x: (x + 1) / 2, y: (y + 1) / 2}));
+
+		let ctx = canvas.current!.getContext("2d")!;
+		ctx.clearRect(0, 0, canvas.current!.width, canvas.current!.height);
+
+		const margin = 0.1;
+		const scale = (size - 2) / (5 * (1 + margin));
+		ctx.setTransform(1, 0, 0, 1, 1, 1);
+
+		const MASK = M[4].get(Side.UP)!;
+		const GRAY = "#505050";
+
+		const counter: {[key in Side]: number} = {
+			[Side.UP]:    0,
+			[Side.DOWN]:  0,
+			[Side.FRONT]: 0,
+			[Side.BACK]:  0,
+			[Side.LEFT]:  0,
+			[Side.RIGHT]: 0,
+		};
+		for(const [[x, y], side] of VALUES){
+			const edge = x % 4 == 0 || y % 4 == 0;
+			const idx = counter[side]++;
+			const arr = M.filter(m => m.has(side));
+
+			const value = arr[idx].get(side)!;
+			let color = SIDE_COLORS[value];
+			if(value !== MASK){
+				if(edge) continue;
+				color = GRAY;
+			}
+
+			let sq = square;
+			if(edge){
+				const scale = 0.2;
+				if(x % 4 == 0){
+					sq = sq.map(s => ({x: s.x * scale + (x == 0 ? 1 - scale:0), y: s.y}));
+				}else{
+					sq = sq.map(s => ({x: s.x, y: s.y * scale + (y == 0 ? 1 - scale:0)}));
+				}
+			}
+			sq = sq.map(s => ({x: s.x + x * (1 + margin), y: s.y + y * (1 + margin)}));
+			sq = sq.map(s => ({x: s.x * scale, y: s.y * scale}));
+			T.drawPoints(ctx, sq, color);
+		}
+	}, [canvas]);
+
+	return <canvas ref={canvas} {...other}></canvas>
+}
+export function Rubiks2DPLL({cube: raw, size: rawSize, other}: {cube?: RubiksCube, size?: number, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
+	const size = rawSize ?? 200;
+	const canvas = useRef<HTMLCanvasElement>(null);
+
+	useEffect(() => {
+		if(canvas.current === undefined) return;
+
+		canvas.current!.width = size;
+		canvas.current!.height = size;
+
+		const M = cubieMapping(raw ?? new RubiksCube()).slice(0, 9);
+
+		const TOP = new Array(9).fill(0).map((_, i) => i);
+
+		const VALUES: [[number, number], Side][] = [
+			                     [[1, 0], Side.BACK],  [[2, 0], Side.BACK ], [[3, 0], Side.BACK ],
+			[[0, 1], Side.LEFT], [[1, 1], Side.UP  ],  [[2, 1], Side.UP   ], [[3, 1], Side.UP   ], [[4, 1], Side.RIGHT],
+			[[0, 2], Side.LEFT], [[1, 2], Side.UP  ],  [[2, 2], Side.UP   ], [[3, 2], Side.UP   ], [[4, 2], Side.RIGHT],
+			[[0, 3], Side.LEFT], [[1, 3], Side.UP  ],  [[2, 3], Side.UP   ], [[3, 3], Side.UP   ], [[4, 3], Side.RIGHT],
+			                     [[1, 4], Side.FRONT], [[2, 4], Side.FRONT], [[3, 4], Side.FRONT],
+		];
+
+		const square: T.Vec2[] = SQUARE.map(({x, y}) => ({x: (x + 1) / 2, y: (y + 1) / 2}));
+
+		let ctx = canvas.current!.getContext("2d")!;
+		ctx.clearRect(0, 0, canvas.current!.width, canvas.current!.height);
+
+		const margin = 0.1;
+		const scale = (size - 2) / (5 * (1 + margin));
+		ctx.setTransform(1, 0, 0, 1, 1, 1);
+
+		const counter: {[key in Side]: number} = {
+			[Side.UP]:    0,
+			[Side.DOWN]:  0,
+			[Side.FRONT]: 0,
+			[Side.BACK]:  0,
+			[Side.LEFT]:  0,
+			[Side.RIGHT]: 0,
+		};
+		for(const [[x, y], side] of VALUES){
+			const edge = x % 4 == 0 || y % 4 == 0;
+			const idx = counter[side]++;
+			const arr = M.filter(m => m.has(side));
+
+			let sq = square;
+			if(edge){
+				const scale = 0.3;
+				if(x % 4 == 0){
+					sq = sq.map(s => ({x: s.x * scale + (x == 0 ? 1 - scale:0), y: s.y}));
+				}else{
+					sq = sq.map(s => ({x: s.x, y: s.y * scale + (y == 0 ? 1 - scale:0)}));
+				}
+			}
+			sq = sq.map(s => ({x: s.x + x * (1 + margin), y: s.y + y * (1 + margin)}));
+			sq = sq.map(s => ({x: s.x * scale, y: s.y * scale}));
+			T.drawPoints(ctx, sq, SIDE_COLORS[arr[idx].get(side)!]);
+		}
+	}, [canvas]);
+
+	return <canvas ref={canvas} {...other}></canvas>
 }

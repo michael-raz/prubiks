@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import "./index.css";
-import { Rubiks2D, Rubiks3D, RubiksAnimation, RubiksInput } from "./render";
+import { Rubiks2D, Rubiks2DOLL, Rubiks2DPLL, Rubiks3D, RubiksAnimation, RubiksInput } from "./render";
 import { RubiksCube, Move, type Turn, Twist } from "./cube";
 import { shuffle } from "./util";
+import { OLL, PLL } from "./algs";
 
 export function VirtCube({}){
 	return (
@@ -16,7 +17,14 @@ export function VirtCube({}){
 	);
 }
 
-function AlgDisplay({turns}: {turns: string}){
+enum AlgView{
+	Default,
+	OLL,
+	PLL,
+}
+
+function AlgDisplay({turns, view: rawView}: {turns: string, view?: AlgView}){
+	const view = rawView ?? AlgView.Default;
 	let init = new RubiksCube().turn("z2").turn(RubiksCube.reverseTurns(turns));
 
 	let [show, setShow] = useState(false);
@@ -32,9 +40,17 @@ function AlgDisplay({turns}: {turns: string}){
 		},
 	}
 
+	const props = {
+		size: 200,
+		cube: init,
+		other: {...hoverProps},
+	}
+
 	return (
 		<div className="alg-display">
-			<Rubiks2D size={200} cube={init} other={{...hoverProps}}/>
+			{view == AlgView.Default && <Rubiks2D    {...props}/>}
+			{view == AlgView.OLL     && <Rubiks2DOLL {...props}/>}
+			{view == AlgView.PLL     && <Rubiks2DPLL {...props}/>}
 			<p>{turns}</p>
 			{show && <div
 				style={{
@@ -55,9 +71,8 @@ export function Root(){
 
 	return (
 		<main>
-			<AlgDisplay turns={"R U R' U R U2 R'"}/>
-			<AlgDisplay turns={"F U R U' R' F'"}/>
-			<AlgDisplay turns={"F R U' R' U' R U R' F' R U R' U' R' F R F'"}/>
+			{OLL.map((alg, i) => <AlgDisplay view={AlgView.OLL} key={i} turns={RubiksCube.turnsToString(alg)}/>)}
+			{PLL.map((alg, i) => <AlgDisplay view={AlgView.PLL} key={i} turns={RubiksCube.turnsToString(alg)}/>)}
 		</main>
 	);
 }

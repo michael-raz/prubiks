@@ -11,4 +11,6 @@ body{
 	@media (prefers-color-scheme: dark) {
 		color-scheme: dark;
 	}
+
+	background-color: #dbdbdb;
 }
