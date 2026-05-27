@@ -193,9 +193,9 @@ export class RubiksCube{
 
 			if(i > 0){
 				pool.delete(out[i - 1]);
-			}
-			if(i % 2 == 1){
-				pool.delete(i - 1);
+				if(out[i - 1] % 2 == 1){
+					pool.delete(out[i - 1] - 1);
+				}
 			}
 
 			let values = [...pool.values()];
