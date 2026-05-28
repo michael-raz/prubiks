@@ -27,7 +27,10 @@ export function VirtCube({}){
 					display: "flex",
 					justifyContent: "space-around",
 				}}>
-				<RubiksInput size={800}/>
+				<RubiksInput size={800} onTurn={(turn: Turn) => {
+					turns = (turns + " " + RubiksCube.turnsToString([turn])).trim();
+					setTurns(turns);
+				}}/>
 			</div>
 			<div style={{
 					color: "black",

@@ -222,7 +222,7 @@ class Cube3D{
 
 	public baseTurnSpeedMS: number = 100;
 	public reduceLatency: boolean = false;
-	public aqueue: Animation[] = [];
+	public aqueue: ({turn?: Turn} & Animation)[] = [];
 
 	private root: T.Obj3 = new T.Obj3();
 	private children: [number, Side, T.Obj3][] = [];
@@ -315,6 +315,7 @@ class Cube3D{
 
 		let rotateGroup: T.Obj3 | undefined;
 		this.aqueue.push({
+			turn,
 			elapsed: 0,
 			duration: this.baseTurnSpeedMS / (this.reduceLatency ? (this.aqueue.length + 2) / 2:1),
 			update: function(){
@@ -383,7 +384,7 @@ const RUBIKS_KEY_BINDS: Map<string, Turn> = new Map([
 ]);
 
 
-function RubiksBase({raw, size, other} : {raw?: RubiksCube, size?: number, other?: React.HTMLProps<HTMLCanvasElement>}): [Cube3D, JSX.Element]{
+function RubiksBase({cube: raw, size, onTurn, other} : {cube?: RubiksCube, size?: number, onTurn?: (arg: Turn) => void, other?: React.HTMLProps<HTMLCanvasElement>}): [Cube3D, JSX.Element]{
 	let canvas = useRef<HTMLCanvasElement>(null);
 	let [cube,] = useState(() => new Cube3D(raw));
 	let [root, setRoot] = useState(() => cube.getGroup());
@@ -439,7 +440,7 @@ function RubiksBase({raw, size, other} : {raw?: RubiksCube, size?: number, other
 	};
 
 	useEffect(() => {
-		let ani: Animation | undefined;
+		let ani: (typeof cube.aqueue)[number] | undefined;
 		let handle: number | undefined;
 
 		let prev = new Date().getTime();
@@ -453,6 +454,10 @@ function RubiksBase({raw, size, other} : {raw?: RubiksCube, size?: number, other
 				ani = cube.aqueue.shift()!;
 				ani.elapsed = 0;
 				if(ani.start()) flag = true;
+
+				if(onTurn !== undefined && ani.turn !== undefined){
+					onTurn(ani.turn);
+				}
 			}
 
 			if(ani){
@@ -479,12 +484,12 @@ function RubiksBase({raw, size, other} : {raw?: RubiksCube, size?: number, other
 
 	return [cube, <canvas {...other} ref={canvas}></canvas>];
 }
-export function Rubiks3D({cube: raw, size, other}: {cube?: RubiksCube, size?: number, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
-	const [cube, out] = RubiksBase({raw, size, other});
+export function Rubiks3D({cube: raw, ...other}: Parameters<typeof RubiksBase>[0]): JSX.Element{
+	const [cube, out] = RubiksBase({cube: raw, ...other});
 	return out;
 }
-export function RubiksAnimation({cube: rawCube, turns: rawTurns, size, other}: {cube?: RubiksCube, turns?: string, size?: number, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
-	const [cube, out] = RubiksBase({raw: rawCube?.clone(), size, other});
+export function RubiksAnimation({cube: rawCube, turns: rawTurns, ...other}: {turns?: string} & Parameters<typeof RubiksBase>[0]): JSX.Element{
+	const [cube, out] = RubiksBase({cube: rawCube?.clone(), ...other});
 	cube.baseTurnSpeedMS = 400;
 
 	const turns: Turn[] = rawTurns !== undefined ? RubiksCube.parseTurns(rawTurns):[];
@@ -523,8 +528,8 @@ export function RubiksAnimation({cube: rawCube, turns: rawTurns, size, other}: {
 
 	return out;
 }
-export function RubiksInput({cube: raw, size, other}: {cube?: RubiksCube, size?: number, other?: React.HTMLProps<HTMLCanvasElement>}): JSX.Element{
-	const [cube, out] = RubiksBase({raw: raw?.clone(), size, other});
+export function RubiksInput({cube: raw, ...other}: Parameters<typeof RubiksBase>[0]): JSX.Element{
+	const [cube, out] = RubiksBase({cube: raw?.clone(), ...other});
 	cube.reduceLatency = true;
 
 	useEffect(() => {
