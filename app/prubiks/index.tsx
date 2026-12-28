@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import "./index.css";
 import { Rubiks2D, Rubiks2DOLL, Rubiks2DPLL, Rubiks3D, RubiksAnimation, RubiksInput } from "./render";
 import { RubiksCube, Move, type Turn, Twist } from "./cube";
-import { shuffle } from "./util";
 import { OLL, PLL } from "./algs";
 
 export function VirtCube({}){
@@ -78,14 +77,13 @@ function AlgDisplay({turns, view: rawView}: {turns: string, view?: AlgView}){
 			{view == AlgView.Default && <Rubiks2D    {...props}/>}
 			{view == AlgView.OLL     && <Rubiks2DOLL {...props}/>}
 			{view == AlgView.PLL     && <Rubiks2DPLL {...props}/>}
-			<p>{turns}</p>
 			{show && <div
 				style={{
 					position: "absolute", left: `${x - 4}px`, top: `${y - 6}px`, pointerEvents: "none",
 				}}>
 
 				<RubiksAnimation size={200} cube={init} turns={turns}/>
-				<p>{turns}</p>
+				<p style={{"color": "white"}}>{turns}</p>
 			</div>}
 		</div>
 	);
@@ -97,7 +95,10 @@ export function Root(){
 	let [y, setY] = useState(0);
 
 	return (
-		<main>
+		<main style={{
+			display: "flex",
+			flexWrap: "wrap",
+		}}>
 			{OLL.map((alg, i) => <AlgDisplay view={AlgView.OLL} key={i} turns={RubiksCube.turnsToString(alg)}/>)}
 			{PLL.map((alg, i) => <AlgDisplay view={AlgView.PLL} key={i} turns={RubiksCube.turnsToString(alg)}/>)}
 		</main>
