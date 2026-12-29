@@ -533,7 +533,7 @@ export function RubiksInput({cube: raw, ...other}: Parameters<typeof RubiksBase>
 	cube.reduceLatency = true;
 
 	useEffect(() => {
-		const listener = ev => {
+		const listener = (ev: KeyboardEvent) => {
 			if(RUBIKS_KEY_BINDS.has(ev.code)){
 				cube.rotate(RUBIKS_KEY_BINDS.get(ev.code)!);
 			}
