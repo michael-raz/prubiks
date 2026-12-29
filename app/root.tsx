@@ -5,18 +5,25 @@ import "./app.css";
 import Home from "./routes/home";
 import Cube from "./routes/cube";
 
-if(window.location.pathname == "/"){
+const BASE = "/prubiks/";
+
+let path = window.location.pathname;
+if(!path.endsWith("/")){
+	path += "/";
+}
+
+if(path == BASE){
 	createRoot(document.getElementById("root")!).render(
 		<StrictMode>
 			<Home/>
 		</StrictMode>
 	)
-} else if(window.location.pathname == "/virtual"){
+} else if(path == BASE + "virtual/"){
 	createRoot(document.getElementById("root")!).render(
 		<StrictMode>
 			<Cube/>
 		</StrictMode>
 	)
 } else {
-	window.location.replace("/");
+	window.location.replace(BASE);
 }
